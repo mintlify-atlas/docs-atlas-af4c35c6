@@ -1,7 +1,7 @@
 ---
-title: "Complex Number Arithmetic in MathCore"
+title: "Complex Number Arithmetic in MathCore: Expr and API"
 sidebarTitle: "Complex Numbers"
-description: "MathCore supports complex numbers using the num-complex crate. Parse complex literals, evaluate complex expressions, and work with the Complex variant of Expr."
+description: "MathCore supports complex numbers via num-complex. Parse complex literals, evaluate complex expressions, and work with the Expr::Complex variant."
 ---
 
 MathCore has first-class support for complex numbers throughout its expression system. Complex values are represented by the `Expr::Complex` variant, backed by `num_complex::Complex64` — a pair of 64-bit floats for the real and imaginary parts. You can write complex literals directly in expression strings, perform arithmetic on them through `evaluate`, and receive complex results automatically when solving equations whose roots are not real, all without any special configuration.
@@ -77,7 +77,7 @@ for root in &roots {
 
 The complex roots for a quadratic with negative discriminant `Δ = b² - 4ac` are computed as:
 
-```
+```text
 real = -b / (2a)
 imag = √(-Δ) / (2a)
 roots = [real + imag·i,  real - imag·i]

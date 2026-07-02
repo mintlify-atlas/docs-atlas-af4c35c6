@@ -1,5 +1,5 @@
 ---
-title: "Symbolic and Numerical Integration in MathCore"
+title: "Symbolic and Numerical Integration in MathCore: API Guide"
 sidebarTitle: "Integration"
 description: "Compute symbolic indefinite integrals and numerical definite integrals with MathCore, covering polynomials, trig, and exponential functions."
 ---
@@ -195,7 +195,7 @@ pub fn numerical_integrate(
 | `upper`   | `f64`    | Upper bound.                                                           |
 | `steps`   | `usize`  | Number of sub-intervals. More steps → greater accuracy, slower.        |
 
-The integrator uses **Simpson's 3/8 composite rule** (evaluating the function at the left endpoint, midpoint, and right endpoint of each sub-interval) for O(h⁴) accuracy per step.
+The integrator uses **composite Simpson's 1/3 rule** (evaluating the function at the left endpoint, midpoint, and right endpoint of each sub-interval, weighted `1 : 4 : 1`) for O(h⁴) accuracy per step.
 
 ```rust
 use mathcore::MathCore;

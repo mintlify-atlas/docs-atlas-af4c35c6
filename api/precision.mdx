@@ -1,7 +1,7 @@
 ---
 title: "mathcore::precision — Arbitrary Precision Arithmetic"
 sidebarTitle: "precision"
-description: "API reference for mathcore::precision: PrecisionNumber enum with exact rational and integer arithmetic backed by BigInt and BigRational, and ArbitraryPrecision for computing constants."
+description: "API reference for mathcore::precision: exact rational and integer arithmetic via PrecisionNumber, with ArbitraryPrecision for computing pi, e, and sqrt."
 ---
 
 The `mathcore::precision` module provides lossless numerical computation through the `PrecisionNumber` enum, which unifies exact rational arithmetic (`BigRational`), arbitrary-precision integers (`BigInt`), and ordinary floating-point values (`f64`) under a single type. The companion `ArbitraryPrecision` struct computes mathematical constants such as π and e to user-specified precision using convergent rational series.
@@ -204,6 +204,104 @@ assert!(a.divide(&zero).is_err());
 
 ---
 
+### `factorial`
+
+Computes the factorial of a non-negative `Integer` value using exact `BigInt` arithmetic. Produces arbitrarily large results without overflow.
+
+```rust
+pub fn factorial(&self) -> Result<PrecisionNumber, MathError>
+```
+
+**Returns** `Ok(PrecisionNumber::Integer(n!))` for non-negative integer inputs, or `Err(MathError::InvalidOperation)` for negative values or non-integer variants.
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let n = PrecisionNumber::from_str_with_precision("20").unwrap();
+let fact = n.factorial().unwrap();
+println!("{}", fact); // 2432902008176640000
+```
+
+---
+
+### `is_zero`
+
+Returns `true` if the value represents zero. For `Float`, uses `f64::EPSILON` as the threshold.
+
+```rust
+pub fn is_zero(&self) -> bool
+```
+
+---
+
+### `to_f64`
+
+Converts the `PrecisionNumber` to an `Option<f64>`. Returns `None` if the value cannot be represented as `f64` (e.g. a `BigInt` too large for `f64`).
+
+```rust
+pub fn to_f64(&self) -> Option<f64>
+```
+
+**Returns** `Some(f64)` for values that can be approximated, or `None` when the conversion is not possible.
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let r = PrecisionNumber::from_str_with_precision("1/3").unwrap();
+println!("{:.6}", r.to_f64().unwrap()); // 0.333333
+```
+
+---
+
+### `power`
+
+Raises `self` to the power given by `exponent`. Integer exponentiation is computed exactly using `BigInt::pow`. Negative integer exponents produce an `Exact(BigRational)` result. All other combinations fall back to `f64::powf` and return `Float`.
+
+```rust
+pub fn power(&self, exponent: &PrecisionNumber) -> Result<PrecisionNumber, MathError>
+```
+
+<ParamField path="exponent" type="&PrecisionNumber" required>
+  The exponent. Negative `Integer` exponents are supported and produce an exact rational result.
+</ParamField>
+
+**Returns** `Ok(PrecisionNumber)` with the result, or `Err(MathError::InvalidOperation)` when the exponent is too large to handle exactly as a `u32`.
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let base = PrecisionNumber::from_str_with_precision("2").unwrap();
+let exp  = PrecisionNumber::from_str_with_precision("10").unwrap();
+let result = base.power(&exp).unwrap();
+println!("{}", result); // 1024
+```
+
+---
+
+### `sqrt`
+
+Computes the square root of `self`. For non-negative `Integer` values the result is `Integer` when the square root is exact and `Float` otherwise. `Float` inputs use `f64::sqrt`. `Exact(BigRational)` inputs are converted to `f64` before taking the root. Negative values return `Err`.
+
+```rust
+pub fn sqrt(&self) -> Result<PrecisionNumber, MathError>
+```
+
+**Returns** `Ok(PrecisionNumber)` containing the square root, or `Err(MathError::InvalidOperation)` for negative inputs, or `Err(MathError::Overflow)` when the integer value cannot be converted to `f64`.
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let n = PrecisionNumber::from_str_with_precision("9").unwrap();
+let root = n.sqrt().unwrap();
+println!("{}", root); // 3  (exact Integer)
+
+let f = PrecisionNumber::from_f64(2.0);
+let root2 = f.sqrt().unwrap();
+println!("{:.6}", root2.to_f64().unwrap()); // 1.414214
+```
+
+---
+
 ## `pub struct ArbitraryPrecision`
 
 Computes mathematical constants to arbitrary precision using rational series. All results are returned as `PrecisionNumber::Exact(BigRational)`.
@@ -277,6 +375,41 @@ println!("e ≈ {}", e_approx);
 if let Some(f) = e_approx.to_f64() {
     println!("e ≈ {:.15}", f); // ≈ 2.718281828459045
 }
+```
+
+---
+
+### `compute_sqrt`
+
+Iteratively approximates the integer square root of a non-negative `BigInt` using the **Babylonian (Heron's) method**. The iteration `x ← (x + n/x) / 2` is repeated `precision` times. When the result squared equals `n` exactly, a `PrecisionNumber::Integer` is returned; otherwise the final `BigInt` approximation is returned as `Integer`. Negative inputs immediately return `PrecisionNumber::Float(f64::NAN)`.
+
+```rust
+pub fn compute_sqrt(n: &BigInt, precision: usize) -> PrecisionNumber
+```
+
+<ParamField path="n" type="&BigInt" required>
+  The non-negative integer whose square root is to be approximated. Negative values produce `PrecisionNumber::Float(NAN)`.
+</ParamField>
+
+<ParamField path="precision" type="usize" required>
+  Number of Babylonian iterations to perform. More iterations converge closer to the true integer square root.
+</ParamField>
+
+**Returns** `PrecisionNumber::Integer` containing the approximate (or exact) integer square root, or `PrecisionNumber::Float(f64::NAN)` for negative input.
+
+```rust
+use mathcore::precision::ArbitraryPrecision;
+use num_bigint::BigInt;
+
+// Exact: √144 = 12
+let n = BigInt::from(144u32);
+let root = ArbitraryPrecision::compute_sqrt(&n, 20);
+println!("{}", root); // 12
+
+// Approximate: √2 ≈ 1 (integer approximation)
+let two = BigInt::from(2u32);
+let root2 = ArbitraryPrecision::compute_sqrt(&two, 50);
+println!("{}", root2); // 1  (integer floor of √2)
 ```
 
 ---

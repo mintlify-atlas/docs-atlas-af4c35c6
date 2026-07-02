@@ -1,5 +1,5 @@
 ---
-title: "Parsing Math Expressions from Strings"
+title: "Parsing Math Expressions into Expr Trees with MathCore"
 sidebarTitle: "Parsing"
 description: "Understand how MathCore parses expression strings into Expr trees, operator precedence rules, supported syntax, and built-in functions and constants."
 ---
@@ -118,13 +118,12 @@ let expr = MathCore::parse("|sin(x) + cos(x)|").unwrap();
 | `tan(x)`   | Tangent            | 1     |
 
 ```rust
-let expr = MathCore::parse("sin(pi / 6)").unwrap();
 let math = mathcore::MathCore::new();
-let val  = math.evaluate(&expr)?; // Expr::Number(0.5)
+let val  = math.evaluate("sin(pi / 6)")?; // Expr::Number(0.5)
 ```
 
 <Note>
-`sec(x)` is parsed as an `Expr::Function { name: "sec", … }` node but does not have a built-in evaluation rule in the engine. It will be returned as an unevaluated `Function` node rather than causing an error.
+`sec(x)` is parsed as an `Expr::Function { name: "sec", … }` node, but the engine has no built-in evaluation rule for it. Calling `evaluate` or `calculate` on an expression containing `sec` will return `MathError::UndefinedFunction("sec")`. Parsing alone succeeds.
 </Note>
 
 ### Exponential and Logarithmic
@@ -156,8 +155,8 @@ MathCore::parse("sqrt(9)")?;      // 3.0
 | `max(a, b)`   | Maximum of numeric arguments   | ≥ 1      |
 
 ```rust
-MathCore::parse("min(3, 1, 4, 1, 5)")?; // evaluates to 1.0
-MathCore::parse("max(a, b)")?;           // symbolic; kept unevaluated
+MathCore::parse("min(3, 1, 4, 1, 5)")?; // parses successfully; evaluates to 1.0
+MathCore::parse("max(a, b)")?;           // parses successfully; evaluation errors if a or b are symbolic
 ```
 
 <Warning>
@@ -251,7 +250,7 @@ let mut vars = HashMap::new();
 vars.insert("x".to_string(), 3.0);
 
 let result = math.evaluate_with_vars("x^2 + 2*x + 1", &vars).unwrap();
-// → Expr::Number(16.0)  (since (3)^2 + 2*(3) + 1 = 16)
+// → 16.0  (since (3)^2 + 2*(3) + 1 = 16)
 ```
 
 <Tip>

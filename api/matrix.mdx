@@ -339,3 +339,114 @@ let a = DMatrix::from_row_slice(3, 2, &[
 let (u, sigma, vt) = LinearAlgebra::svd(&a).unwrap();
 println!("Singular values: {}", sigma);
 ```
+
+---
+
+### `rank`
+
+Estimates the numerical rank of a matrix by counting the number of singular values that exceed `tolerance`. Uses SVD internally.
+
+```rust
+pub fn rank(matrix: &DMatrix<f64>, tolerance: f64) -> usize
+```
+
+<ParamField path="matrix" type="&DMatrix<f64>" required>
+  The matrix whose rank is to be estimated.
+</ParamField>
+
+<ParamField path="tolerance" type="f64" required>
+  Singular values strictly greater than this threshold are counted as non-zero. A typical value is `1e-10`.
+</ParamField>
+
+**Returns** The numerical rank as a `usize`.
+
+```rust
+use mathcore::matrix::LinearAlgebra;
+use nalgebra::DMatrix;
+
+// Full-rank 2×2 matrix
+let a = DMatrix::from_row_slice(2, 2, &[1.0, 0.0, 0.0, 1.0]);
+assert_eq!(LinearAlgebra::rank(&a, 1e-10), 2);
+
+// Rank-deficient matrix
+let b = DMatrix::from_row_slice(2, 2, &[1.0, 2.0, 2.0, 4.0]);
+assert_eq!(LinearAlgebra::rank(&b, 1e-10), 1);
+```
+
+---
+
+### `norm`
+
+Computes a matrix norm of the requested type. Four norm types are supported; see `NormType` below.
+
+```rust
+pub fn norm(matrix: &DMatrix<f64>, norm_type: NormType) -> f64
+```
+
+<ParamField path="matrix" type="&DMatrix<f64>" required>
+  The matrix to compute the norm of.
+</ParamField>
+
+<ParamField path="norm_type" type="NormType" required>
+  The norm variant to compute. See `NormType` for available options.
+</ParamField>
+
+**Returns** The computed norm as an `f64`.
+
+```rust
+use mathcore::matrix::{LinearAlgebra, NormType};
+use nalgebra::DMatrix;
+
+let a = DMatrix::from_row_slice(2, 2, &[1.0, 2.0, 3.0, 4.0]);
+
+let frob = LinearAlgebra::norm(&a, NormType::Frobenius);
+println!("Frobenius norm: {:.4}", frob); // sqrt(1+4+9+16) = sqrt(30)
+```
+
+---
+
+### `condition_number`
+
+Computes the condition number of a square matrix as the ratio of its largest to smallest singular value. A large condition number indicates a nearly-singular matrix that is sensitive to perturbations.
+
+```rust
+pub fn condition_number(matrix: &DMatrix<f64>) -> Result<f64, MathError>
+```
+
+<ParamField path="matrix" type="&DMatrix<f64>" required>
+  A square matrix. Non-square input returns an error.
+</ParamField>
+
+**Returns** `Ok(f64)` with the condition number (`σ_max / σ_min`). Returns `Ok(f64::INFINITY)` when the smallest singular value is effectively zero (below `1e-15`). Returns `Err(MathError::InvalidOperation)` for non-square input.
+
+```rust
+use mathcore::matrix::LinearAlgebra;
+use nalgebra::DMatrix;
+
+let a = DMatrix::from_row_slice(2, 2, &[1.0, 0.0, 0.0, 2.0]);
+let cond = LinearAlgebra::condition_number(&a).unwrap();
+println!("Condition number: {:.4}", cond); // 2.0
+```
+
+---
+
+## `pub enum NormType`
+
+Selects the matrix norm variant used by `LinearAlgebra::norm`.
+
+```rust
+#[derive(Debug, Clone, Copy)]
+pub enum NormType {
+    Frobenius,
+    L1,
+    L2,
+    LInf,
+}
+```
+
+| Variant | Definition |
+|---|---|
+| `Frobenius` | Square root of the sum of squared entries: `√(Σ aᵢⱼ²)` |
+| `L1` | Maximum absolute column sum: `max_j Σᵢ |aᵢⱼ|` |
+| `L2` | Largest singular value (spectral norm): `σ_max` |
+| `LInf` | Maximum absolute row sum: `max_i Σⱼ |aᵢⱼ|` |

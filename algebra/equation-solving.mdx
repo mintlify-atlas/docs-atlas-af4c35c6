@@ -1,5 +1,5 @@
 ---
-title: "Solving Equations Symbolically and Numerically"
+title: "Solving Polynomial Equations Symbolically and Numerically"
 sidebarTitle: "Equation Solving"
 description: "Solve linear, quadratic, and higher-degree equations with MathCore using exact symbolic methods or Newton-Raphson numerical root finding."
 ---
@@ -128,7 +128,7 @@ This is useful when you are chaining multiple symbolic operations and want to av
 
 The numerical solver uses the **derivative** of the equation (computed symbolically via `Calculus::differentiate`) to drive each Newton-Raphson iteration:
 
-```
+```text
 xₙ₊₁ = xₙ - f(xₙ) / f'(xₙ)
 ```
 

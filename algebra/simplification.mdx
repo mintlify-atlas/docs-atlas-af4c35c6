@@ -1,5 +1,5 @@
 ---
-title: "Simplifying Expressions with MathCore"
+title: "Expression Simplification with MathCore: Rules and Usage"
 sidebarTitle: "Simplification"
 description: "Simplify mathematical expressions using MathCore's rule-based simplifier, which handles identity laws, constant folding, and algebraic cancellation."
 ---
@@ -113,8 +113,7 @@ Two consecutive negations cancel out, returning the original inner expression.
 
 ```rust
 // -(-(x)) → x
-let expr = MathCore::parse("-(-(x))").unwrap();
-let simplified = MathCore::simplify_expr(&expr); // x
+let simplified = MathCore::simplify("-(-(x))").unwrap(); // x
 ```
 
 ## Full example

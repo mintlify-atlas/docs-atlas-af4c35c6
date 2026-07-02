@@ -1,7 +1,7 @@
 ---
-title: "The Expr Type: MathCore's Expression Tree"
+title: "Expr: MathCore's Symbolic Expression Tree Type in Rust"
 sidebarTitle: "Expressions"
-description: "Learn how MathCore represents mathematical expressions as an Expr enum tree, including all variants from Number and Symbol to Binary, Function, and Integral."
+description: "Explore all Expr variants — Number, Symbol, Binary, Unary, Function, Derivative, and Integral — plus BinaryOp, UnaryOp, helper methods, and Context."
 ---
 
 At the heart of MathCore is a single recursive enum: `Expr`. Every mathematical object — a literal number, a symbolic variable, an arithmetic operation, a function call, a derivative, an integral — is represented as a variant of this enum. Because each `Expr` can contain other `Expr` values (via `Box<Expr>` or `Vec<Expr>`), the type naturally forms a **tree** that mirrors the structure of a mathematical expression. Understanding `Expr` is the prerequisite for everything else MathCore does: parsing, evaluation, differentiation, integration, and solving all operate by constructing, traversing, or transforming these trees.
@@ -317,7 +317,7 @@ use mathcore::MathCore;
 
 let expr = MathCore::parse("x^2 + 2*x + 1").unwrap();
 println!("{}", expr);
-// → ((x ^ 2) + (2 * x)) + 1)
+// → (((x ^ 2) + (2 * x)) + 1)
 ```
 
 | Expression kind | Example output          |

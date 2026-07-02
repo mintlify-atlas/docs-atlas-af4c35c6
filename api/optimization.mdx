@@ -277,3 +277,106 @@ point.insert("y".to_string(), 2.0);
 let j = Optimization::jacobian(&[f1, f2], &vars, &point).unwrap();
 println!("J =\n{}", j);
 ```
+
+---
+
+### `optimize_newton`
+
+Finds a local minimum (or maximum) of `func` with respect to `var` using **Newton's method for optimisation**. At each iteration the current point is updated by `x ← x - f'(x) / f''(x)`, converging to a critical point where `f'(x) = 0`. Both the first and second derivatives are computed symbolically.
+
+```rust
+pub fn optimize_newton(
+    func: &Expr,
+    var: &str,
+    initial: f64,
+    tolerance: f64,
+    max_iterations: usize,
+) -> Result<f64, MathError>
+```
+
+<ParamField path="func" type="&Expr" required>
+  The scalar function to optimise. Must be differentiable at least twice with respect to `var`.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The optimisation variable.
+</ParamField>
+
+<ParamField path="initial" type="f64" required>
+  The starting point for Newton iteration.
+</ParamField>
+
+<ParamField path="tolerance" type="f64" required>
+  Convergence threshold on `|f'(x)|`. Iteration stops when the first derivative falls below this value.
+</ParamField>
+
+<ParamField path="max_iterations" type="usize" required>
+  Maximum number of Newton steps before returning the current estimate.
+</ParamField>
+
+**Returns** `Ok(f64)` with the critical point found, or `Err(MathError)` if the second derivative is too small to divide by or if evaluation produces a non-numeric result.
+
+```rust
+use mathcore::ml::Optimization;
+use mathcore::parser::Parser;
+
+// Find the minimum of (x - 2)^2  →  x* = 2
+let func = Parser::parse("(x - 2)^2").unwrap();
+let x_star = Optimization::optimize_newton(&func, "x", 0.0, 1e-10, 100).unwrap();
+println!("x* = {:.6}", x_star); // ≈ 2.0
+```
+
+---
+
+### `lagrange_multipliers`
+
+Constructs the **Lagrangian** for constrained optimisation and returns its gradient with respect to all original variables plus one Lagrange multiplier per constraint. Given an objective `f` and constraints `g₁, g₂, ..., gₘ`, the Lagrangian is:
+
+```
+L = f + λ₁·g₁ + λ₂·g₂ + ... + λₘ·gₘ
+```
+
+The gradient components `∂L/∂xᵢ` and `∂L/∂λⱼ` form the KKT stationarity conditions. Each `λⱼ` variable is named `λ0`, `λ1`, etc.
+
+```rust
+pub fn lagrange_multipliers(
+    objective: &Expr,
+    constraints: &[Expr],
+    vars: &[String],
+) -> Result<Vec<Expr>, MathError>
+```
+
+<ParamField path="objective" type="&Expr" required>
+  The objective function `f(x₁, ..., xₙ)` to optimise.
+</ParamField>
+
+<ParamField path="constraints" type="&[Expr]" required>
+  Equality constraints written in the form `g(x) = 0`. Each constraint contributes one Lagrange multiplier to the Lagrangian.
+</ParamField>
+
+<ParamField path="vars" type="&[String]" required>
+  The original decision variable names. The returned gradient has `vars.len() + constraints.len()` components.
+</ParamField>
+
+**Returns** `Ok(Vec<Expr>)` containing the partial derivatives of the Lagrangian with respect to each variable and each multiplier, or `Err(MathError)` if differentiation fails.
+
+```rust
+use mathcore::ml::Optimization;
+use mathcore::parser::Parser;
+
+// Optimise f = x + y  subject to  g = x^2 + y^2 - 1 = 0
+let objective = Parser::parse("x + y").unwrap();
+let constraint = Parser::parse("x^2 + y^2 - 1").unwrap();
+let vars = vec!["x".to_string(), "y".to_string()];
+
+let kkt = Optimization::lagrange_multipliers(
+    &objective,
+    &[constraint],
+    &vars,
+).unwrap();
+
+// kkt[0] = ∂L/∂x, kkt[1] = ∂L/∂y, kkt[2] = ∂L/∂λ0
+println!("∂L/∂x  = {}", kkt[0]);
+println!("∂L/∂y  = {}", kkt[1]);
+println!("∂L/∂λ0 = {}", kkt[2]);
+```

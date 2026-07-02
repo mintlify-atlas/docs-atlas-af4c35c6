@@ -1,7 +1,7 @@
 ---
-title: "Expr — MathCore's Expression Tree Type"
+title: "Expr Enum — MathCore Expression Tree Type and Variants"
 sidebarTitle: "Expr"
-description: "Reference for the Expr enum, BinaryOp, UnaryOp, and Context types. Documents all variants, helper methods, and Display formatting."
+description: "Reference for the Expr enum, BinaryOp, UnaryOp, and Context types. Covers all variants, helper methods, Display formatting, and degree computation."
 ---
 
 `Expr` is the core algebraic data type of MathCore. Every parsed expression, every intermediate computation, and every final result is represented as an `Expr` tree. The variants cover the full range of constructs the library can work with — literal numbers (real and complex), symbolic variables, binary and unary operations, named function calls, and first-class representations of unevaluated derivatives and integrals. Because `Expr` derives `Clone` and `Debug`, trees can be inspected, cloned, and pattern-matched freely.
@@ -411,7 +411,7 @@ println!("{}", d);
 `Context` provides a scoped environment for variable bindings and custom function definitions. It is used internally by the `Engine` and can be constructed directly for advanced use-cases.
 
 ```rust
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Context {
     variables: HashMap<String, Expr>,
     functions: HashMap<String, CustomFunction>,

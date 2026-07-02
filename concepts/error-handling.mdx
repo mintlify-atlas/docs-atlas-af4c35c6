@@ -1,7 +1,7 @@
 ---
-title: "Error Handling in MathCore"
+title: "MathError in MathCore: Complete Error Handling Reference"
 sidebarTitle: "Error Handling"
-description: "MathCore uses the MathError enum for all error cases. Learn each variant, when it occurs, and how to handle errors with Rust's Result type."
+description: "Reference for all MathError variants — ParseError, UndefinedVariable, DivisionByZero, Overflow, and more — with causes, examples, and pattern matching."
 ---
 
 MathCore uses Rust's standard `Result<T, MathError>` type throughout its entire public API. There are no panics on bad input, no sentinel values, and no implicit fallbacks — every failure case surfaces as a typed error that you can inspect, match on, and recover from. The `MathError` enum is derived from [`thiserror`](https://github.com/dtolnay/thiserror), so all variants implement `std::error::Error` and produce human-readable messages via `Display`.

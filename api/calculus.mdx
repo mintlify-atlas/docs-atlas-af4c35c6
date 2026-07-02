@@ -1,7 +1,7 @@
 ---
 title: "mathcore::calculus — Calculus Operations Module"
 sidebarTitle: "calculus"
-description: "API reference for mathcore::calculus: Calculus struct with differentiate, integrate, and numerical_integrate, plus the limits submodule with LimitDirection."
+description: "API reference for mathcore::calculus: differentiate, integrate, and numerical_integrate on Expr, plus the limits submodule with Limits and LimitDirection."
 ---
 
 The `mathcore::calculus` module provides symbolic differentiation, symbolic integration, and numerical integration over arbitrary expressions. It also exposes a `limits` submodule for computing one-sided and two-sided limits, evaluating continuity, and applying L'Hôpital's rule. All operations work on the `Expr` AST type and return `Result` values carrying a `MathError` on failure.
@@ -259,6 +259,48 @@ println!("{}", lim2); // "∞"
 
 ---
 
+### `Limits::limit_at_infinity`
+
+Evaluates the limit of `expr` as `var` approaches positive or negative infinity by substituting the large proxy value `1e10` (positive) or `-1e10` (negative) and calling the numerical limit engine.
+
+```rust
+pub fn limit_at_infinity(expr: &Expr, var: &str, positive: bool) -> Result<Expr, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The expression whose limit at infinity is to be evaluated.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The variable that tends to infinity.
+</ParamField>
+
+<ParamField path="positive" type="bool" required>
+  Pass `true` for `var → +∞` or `false` for `var → -∞`.
+</ParamField>
+
+**Returns** `Ok(Expr::Number(n))` when the limit converges to a finite value, `Ok(Expr::Symbol("∞"))` or `Ok(Expr::Symbol("-∞"))` when it diverges, or `Err(MathError)` when the limit cannot be determined.
+
+```rust
+use mathcore::calculus::limits::Limits;
+use mathcore::parser::Parser;
+use mathcore::types::Expr;
+
+// lim_{x→+∞} 1/x = 0
+let expr = Parser::parse("1/x").unwrap();
+let lim = Limits::limit_at_infinity(&expr, "x", true).unwrap();
+if let Expr::Number(n) = lim {
+    assert!(n.abs() < 1e-6);
+}
+
+// lim_{x→-∞} exp(x) ≈ 0
+let expr2 = Parser::parse("exp(x)").unwrap();
+let lim2 = Limits::limit_at_infinity(&expr2, "x", false).unwrap();
+println!("{}", lim2);
+```
+
+---
+
 ### `Limits::is_continuous_at`
 
 Checks whether `expr` is continuous at `var = point` by comparing the function's value at that point to its two-sided limit. Returns `true` when both exist, are finite, and agree within 1e-9.
@@ -296,4 +338,51 @@ assert!(Limits::is_continuous_at(&expr, "x", 3.0).unwrap());
 // 1/x has a discontinuity at 0
 let expr2 = Parser::parse("1/x").unwrap();
 assert!(!Limits::is_continuous_at(&expr2, "x", 0.0).unwrap());
+```
+
+---
+
+### `Limits::lhopital_rule`
+
+Applies **L'Hôpital's rule** to the indeterminate form `numerator / denominator` at the given `point`. The method first checks whether both the numerator and denominator evaluate to zero (within tolerance `1e-10`) at `point`. If so, it differentiates both expressions symbolically and evaluates the limit of the ratio of their derivatives. Otherwise it evaluates the limit of the original ratio directly.
+
+```rust
+pub fn lhopital_rule(
+    numerator: &Expr,
+    denominator: &Expr,
+    var: &str,
+    point: f64,
+) -> Result<Expr, MathError>
+```
+
+<ParamField path="numerator" type="&Expr" required>
+  The numerator expression. Symbolic differentiation is applied when a 0/0 form is detected.
+</ParamField>
+
+<ParamField path="denominator" type="&Expr" required>
+  The denominator expression. Must not be identically zero at all points.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The variable with respect to which the limit is taken and which is used for symbolic differentiation.
+</ParamField>
+
+<ParamField path="point" type="f64" required>
+  The point at which the limit is evaluated. Both expressions are checked for a 0/0 form here.
+</ParamField>
+
+**Returns** `Ok(Expr)` containing the limit value, or `Err(MathError)` if the limit cannot be computed.
+
+```rust
+use mathcore::calculus::limits::Limits;
+use mathcore::parser::Parser;
+use mathcore::types::Expr;
+
+// lim_{x→0} sin(x)/x = 1  (0/0 form → L'Hôpital)
+let num = Parser::parse("sin(x)").unwrap();
+let den = Parser::parse("x").unwrap();
+let lim = Limits::lhopital_rule(&num, &den, "x", 0.0).unwrap();
+if let Expr::Number(n) = lim {
+    assert!((n - 1.0).abs() < 1e-6);
+}
 ```

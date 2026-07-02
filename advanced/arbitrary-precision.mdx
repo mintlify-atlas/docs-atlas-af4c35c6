@@ -1,7 +1,7 @@
 ---
-title: "Arbitrary Precision Arithmetic in MathCore"
+title: "Arbitrary Precision Numbers and Constants — MathCore"
 sidebarTitle: "Arbitrary Precision"
-description: "Perform exact rational arithmetic and compute mathematical constants to arbitrary precision using MathCore's BigInt and BigRational-backed PrecisionNumber type."
+description: "Perform exact rational arithmetic and compute mathematical constants to arbitrary precision using MathCore's BigInt and BigRational PrecisionNumber type."
 ---
 
 Floating-point arithmetic accumulates rounding errors that are invisible until they cause real problems — a financial calculation that is off by a cent, a symbolic result that should be exactly `1/2` but prints as `0.49999999999`. MathCore's `precision` module solves this by providing `PrecisionNumber`, a three-variant enum that represents numbers as exact integers (`BigInt`), exact rationals (`BigRational`), or floating-point values — and the `ArbitraryPrecision` struct for computing transcendental constants to as many digits as you need.
@@ -168,7 +168,7 @@ Returns `true` for integer zero, rational zero, or a `Float` within `f64::EPSILO
 
 Computes π using the **Bailey-Borwein-Plouffe (BBP)** formula, summing `precision` terms of the series:
 
-```
+```text
 π = Σ_{k=0}^{∞} (1/16)^k · (4/(8k+1) − 2/(8k+4) − 1/(8k+5) − 1/(8k+6))
 ```
 

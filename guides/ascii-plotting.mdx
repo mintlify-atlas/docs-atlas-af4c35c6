@@ -1,5 +1,5 @@
 ---
-title: "Plotting Functions in the Terminal with MathCore"
+title: "Plotting Math Functions in the Terminal with MathCore"
 sidebarTitle: "ASCII Plotting"
 description: "Generate terminal-friendly ASCII plots of mathematical functions using MathCore::plot_ascii, specifying the expression, variable, range, and resolution."
 ---
@@ -48,11 +48,11 @@ This renders a sine wave over one full period using a 60-column by 20-row grid.
 The returned string has the following structure:
 
 1. **Header line** — shows the expression and the x range:
-   ```
+   ```text
    Plot of sin(x) from x=-3.14 to x=3.14
    ```
 2. **y-range line** — the automatically-determined minimum and maximum y values:
-   ```
+   ```text
    y range: [-1.00, 1.00]
    ```
 3. **Blank line** — separates the header from the grid.
@@ -64,7 +64,7 @@ The returned string has the following structure:
 
 **Example output (abbreviated):**
 
-```
+```text
 Plot of sin(x) from x=-3.14 to x=3.14
 y range: [-1.00, 1.00]
 

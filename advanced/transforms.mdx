@@ -1,5 +1,5 @@
 ---
-title: "FFT and Signal Processing Transforms"
+title: "FFT and Signal Processing with MathCore Transforms"
 sidebarTitle: "Transforms"
 description: "Apply Fast Fourier Transforms and Discrete Fourier Transforms to complex-valued signals using MathCore's transforms module with optional rustfft backend."
 ---
@@ -54,7 +54,7 @@ println!("Frequency components: {:?}", spectrum);
 
 The output has the same length as the input. The *k*-th element is:
 
-```
+```text
 X[k] = Σ_{j=0}^{N-1} x[j] · e^{-2πi·jk/N}
 ```
 

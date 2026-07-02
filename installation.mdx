@@ -1,7 +1,7 @@
 ---
-title: "Installing MathCore in Your Rust Project"
+title: "Installing MathCore: Cargo Setup and Feature Flag Reference"
 sidebarTitle: "Installation"
-description: "Add MathCore to your Cargo.toml, choose the right feature flags for std, parallel, or FFT support, and verify your setup."
+description: "Add MathCore to Cargo.toml, choose between default, std-only, parallel, FFT, and no_std configurations, and verify your installation compiles correctly."
 ---
 
 This page covers everything you need to add MathCore to a Rust project: the two installation methods, a full breakdown of the available feature flags (including `no_std` configuration), the underlying dependencies, and a quick verification step to confirm your setup is working correctly.
@@ -118,7 +118,7 @@ cargo test
 
 You should see output ending with:
 
-```
+```text
 test result: ok. X passed; 0 failed; 0 ignored
 ```
 

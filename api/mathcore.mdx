@@ -1,7 +1,7 @@
 ---
-title: "MathCore — Primary API Entry Point"
+title: "MathCore Struct — Complete API Reference and Method Guide"
 sidebarTitle: "MathCore"
-description: "Complete reference for the MathCore struct: all methods for parsing, evaluation, differentiation, integration, equation solving, simplification, and ASCII plotting."
+description: "API reference for the MathCore struct: parsing, evaluation, differentiation, integration, equation solving, simplification, and ASCII plotting."
 ---
 
 `MathCore` is the primary entry point for nearly every operation in the library. It owns an internal `Engine` instance that handles expression evaluation and variable resolution. Instance methods — `calculate`, `evaluate`, and `evaluate_with_vars` — operate through that engine, while all CAS operations (`differentiate`, `integrate`, `solve`, `simplify`, and friends) are free-standing static methods that parse the expression string, dispatch to the appropriate subsystem, and return a symbolic `Expr` or numeric result. You construct a `MathCore` value once and reuse it across multiple calls.
@@ -107,7 +107,7 @@ Like `calculate`, but returns the fully-evaluated `Expr` tree rather than extrac
 **Returns** `Ok(Expr)` — the evaluated expression tree — or a `MathError`.
 
 ```rust
-use mathcore::{MathCore, types::Expr};
+use mathcore::{MathCore, Expr};
 
 let math = MathCore::new();
 let expr = math.evaluate("2 + 3").unwrap();

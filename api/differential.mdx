@@ -317,6 +317,43 @@ println!("y(2π) ≈ {:.4}", final_y); // ≈ 0.0
 
 ---
 
+### `solve_linear_constant_coeff`
+
+Finds the general analytical solution of a linear ODE with constant coefficients by factoring the characteristic polynomial and constructing the basis of exponential (and oscillatory) solutions. The equation is represented by its coefficient vector `[aₙ, aₙ₋₁, ..., a₁, a₀]` for the operator `aₙ y^(n) + ... + a₁ y' + a₀ y = 0`.
+
+The method builds the characteristic polynomial `aₙ rⁿ + ... + a₁ r + a₀`, finds its roots via `Solver::solve`, and assembles the general solution using terms of the form `Cᵢ · e^(rᵢ t)` for real roots and `e^(αt) · (Cᵢ cos(βt) + Cⱼ sin(βt))` for complex-conjugate pairs.
+
+```rust
+pub fn solve_linear_constant_coeff(
+    coefficients: &[f64],
+    initial_conditions: &[f64],
+) -> Result<Expr, MathError>
+```
+
+<ParamField path="coefficients" type="&[f64]" required>
+  Coefficients of the ODE in descending order of derivative: `[aₙ, aₙ₋₁, ..., a₁, a₀]`. The leading coefficient `a₀` corresponds to the highest-order derivative `y^(n)`. Must be non-empty.
+</ParamField>
+
+<ParamField path="initial_conditions" type="&[f64]" required>
+  Initial values `[y(0), y'(0), ..., y^(n-1)(0)]`. The length must equal `coefficients.len() - 1` (i.e. the order of the ODE).
+</ParamField>
+
+**Returns** `Ok(Expr)` containing the symbolic general solution (with undetermined constants `C1`, `C2`, etc.), or `Err(MathError)` if the coefficient or initial condition arrays are empty or have mismatched sizes.
+
+```rust
+use mathcore::differential::DifferentialEquations;
+
+// y'' + y = 0  (coefficients [1, 0, 1], order 2)
+// General solution: C1*cos(t) + C2*sin(t)
+let sol = DifferentialEquations::solve_linear_constant_coeff(
+    &[1.0, 0.0, 1.0], // a2=1, a1=0, a0=1
+    &[1.0, 0.0],      // y(0) = 1, y'(0) = 0
+).unwrap();
+println!("{}", sol);
+```
+
+---
+
 ## `pub struct PDESolver`
 
 Implements finite-difference PDE solvers for the three classical second-order PDEs.

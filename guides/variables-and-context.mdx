@@ -13,7 +13,7 @@ MathCore lets you go beyond purely numeric expressions by injecting named variab
 The most direct way to substitute variables is `evaluate_with_vars`, which accepts a reference to a `HashMap<String, f64>` alongside the expression string.
 
 ```rust
-fn evaluate_with_vars(
+pub fn evaluate_with_vars(
     &self,
     expression: &str,
     vars: &HashMap<String, f64>,

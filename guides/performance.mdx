@@ -1,7 +1,7 @@
 ---
-title: "Performance Tips for MathCore"
+title: "Performance Tips and Benchmarking Guide for MathCore"
 sidebarTitle: "Performance"
-description: "Maximize MathCore performance with release builds, LTO, parallel feature flags, and expression caching. Understand operation cost estimates from benchmarks."
+description: "Maximize MathCore performance with release builds, LTO, and parallel features. Understand operation cost estimates and benchmarking patterns."
 ---
 
 MathCore is designed to be fast for a symbolic math library — it uses LTO in release builds, delegates matrix operations to nalgebra, and provides optional rayon-based parallelism for batch workloads. This page covers the key knobs available to you, explains the cost of common operations, and shows patterns that avoid unnecessary work.

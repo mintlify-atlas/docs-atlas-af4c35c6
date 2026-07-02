@@ -1,5 +1,5 @@
 ---
-title: "Optimization and Automatic Differentiation"
+title: "Optimization and Automatic Differentiation in MathCore"
 sidebarTitle: "Optimization"
 description: "Compute gradients, Hessians, Jacobians, and Taylor series with MathCore's Optimization module. Includes gradient descent and automatic differentiation."
 ---
@@ -156,7 +156,7 @@ println!("f'(2) = {}", f_prime); // 3*4 - 2 = 10
 
 Expands `expr` as a Taylor polynomial of degree `order` around `var = center`:
 
-```
+```text
 T(x) = Σ_{n=0}^{order}  f⁽ⁿ⁾(center) / n!  ·  (x − center)ⁿ
 ```
 
