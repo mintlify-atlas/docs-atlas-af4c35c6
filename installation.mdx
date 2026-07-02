@@ -1,0 +1,139 @@
+---
+title: "Installing MathCore in Your Rust Project"
+sidebarTitle: "Installation"
+description: "Add MathCore to your Cargo.toml, choose the right feature flags for std, parallel, or FFT support, and verify your setup."
+---
+
+This page covers everything you need to add MathCore to a Rust project: the two installation methods, a full breakdown of the available feature flags (including `no_std` configuration), the underlying dependencies, and a quick verification step to confirm your setup is working correctly.
+
+## Requirements
+
+- Rust **1.65** or later (MathCore uses the 2021 edition)
+- Cargo (ships with the standard Rust toolchain)
+
+## Installation Methods
+
+<CodeGroup>
+
+```bash cargo add (recommended)
+cargo add mathcore
+```
+
+```toml Cargo.toml (manual)
+[dependencies]
+mathcore = "0.3.1"
+```
+
+</CodeGroup>
+
+Both methods add MathCore with its **default features** enabled (`std`, `parallel`, and `fft`). See the [Feature Flags](#feature-flags) section below to customise the build.
+
+## Feature Flags
+
+MathCore's feature system lets you pick exactly the capabilities you need, from a minimal `no_std` core up to the full-featured default build.
+
+| Feature | Default | Description |
+|---|---|---|
+| `std` | ✅ | Enables standard-library support: `std::collections::HashMap`, `std`-backed error types via `thiserror`, and `nom`/`nalgebra` std integration. |
+| `parallel` | ✅ | Rayon-based data parallelism for matrix and batch operations. **Requires `std`.** |
+| `fft` | ✅ | Fast Fourier Transform support via `rustfft`. **Requires `std`.** |
+| `full` | ❌ | Alias that explicitly enables `std`, `parallel`, and `fft` together. |
+
+<Note>
+  The `default` feature set is `["std", "parallel", "fft"]`. In a standard Rust project targeting a desktop or server environment, you can omit the `features` key entirely and get all three.
+</Note>
+
+### Choosing a configuration
+
+<CodeGroup>
+
+```toml Minimal — no_std compatible
+# No std, no parallelism, no FFT.
+# Safe for embedded and bare-metal targets.
+mathcore = { version = "0.3.1", default-features = false }
+```
+
+```toml std only
+# std library support, but no Rayon or rustfft.
+# Good for WASM or environments without threading.
+mathcore = { version = "0.3.1", default-features = false, features = ["std"] }
+```
+
+```toml std + parallel (no FFT)
+# Parallel matrix/batch ops via Rayon; no FFT dependency.
+mathcore = { version = "0.3.1", default-features = false, features = ["std", "parallel"] }
+```
+
+```toml Full featured (default)
+# Equivalent to the default — std + parallel + fft.
+mathcore = { version = "0.3.1" }
+```
+
+</CodeGroup>
+
+### `no_std` usage
+
+MathCore's root crate is declared `#![no_std]` and depends only on `alloc` at its core, so it can target embedded systems and other bare-metal environments. When `std` is disabled:
+
+- `HashMap<K, V>` is backed by `alloc::collections::BTreeMap` instead of `std::collections::HashMap`.
+- `thiserror`, `nom`, and `nalgebra` all fall back to their `no_std`/`alloc` modes.
+- `rayon` and `rustfft` are not available (both require `std`).
+
+```toml
+[dependencies]
+mathcore = { version = "0.3.1", default-features = false }
+```
+
+<Warning>
+  Disabling the `std` feature also disables `parallel` and `fft` automatically, because both declare `std` as a dependency in their feature definitions. You do not need to list them explicitly.
+</Warning>
+
+## Dependencies
+
+MathCore pulls in the following crates. All are widely used, well-maintained libraries with their own `no_std` support paths:
+
+| Crate | Version | Role |
+|---|---|---|
+| `nom` | 7.1 | Expression parser combinators |
+| `num-complex` | 0.4 | Complex number arithmetic |
+| `num-traits` | 0.2 | Numeric trait abstractions |
+| `num-bigint` | 0.4 | Arbitrary-precision integers |
+| `num-rational` | 0.4 | Exact rational arithmetic (backed by `num-bigint`) |
+| `nalgebra` | 0.32 | Matrix and linear algebra operations |
+| `thiserror` | 2.0 | Ergonomic error-type derivation |
+| `rayon` | 1.7 | Data parallelism *(optional, `parallel` feature)* |
+| `rustfft` | 6.1 | Fast Fourier Transform *(optional, `fft` feature)* |
+
+<Note>
+  `nalgebra` uses `libm` for floating-point math in `no_std` builds, so it does not require a system math library.
+</Note>
+
+## Verifying Your Installation
+
+After adding MathCore, confirm everything compiles and the test suite passes:
+
+```bash
+cargo test
+```
+
+You should see output ending with:
+
+```
+test result: ok. X passed; 0 failed; 0 ignored
+```
+
+To run the bundled demo that exercises arithmetic, differentiation, integration, equation solving, and ASCII plotting, use:
+
+```bash
+cargo run --example demo
+```
+
+To build optimised release artefacts (uses LTO and `opt-level = 3` as configured in `Cargo.toml`):
+
+```bash
+cargo build --release
+```
+
+<Tip>
+  To browse the API documentation locally, run `cargo doc --open`. This builds and opens the full rustdoc output in your browser without needing an internet connection.
+</Tip>

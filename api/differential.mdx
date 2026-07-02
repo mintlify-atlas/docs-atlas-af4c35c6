@@ -1,0 +1,439 @@
+---
+title: "mathcore::differential — ODE and PDE Solvers"
+sidebarTitle: "differential"
+description: "API reference for mathcore::differential: DifferentialEquations struct with ODE and PDE solvers, ODESolution output type, and BoundaryCondition variants."
+---
+
+The `mathcore::differential` module provides numerical solvers for ordinary and partial differential equations. `DifferentialEquations` handles scalar first-order ODEs (RK4), systems of ODEs, second-order ODEs, Euler's method, stiff ODEs (implicit Euler with Newton iteration), and linear constant-coefficient ODEs. The companion `PDESolver` struct implements finite-difference schemes for the heat equation, wave equation, and Laplace equation. All time-evolution solvers return an `ODESolution` containing sampled time and state values.
+
+---
+
+## `pub struct ODESolution`
+
+The result type returned by all ODE solver methods.
+
+```rust
+#[derive(Debug, Clone)]
+pub struct ODESolution {
+    pub t: Vec<f64>,
+    pub y: Vec<Vec<f64>>,
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `t` | `Vec<f64>` | Monotonically increasing time (or spatial) values, starting at `t0` and ending at `t_final`. Length is `steps + 1`. |
+| `y` | `Vec<Vec<f64>>` | State values at each time step. Each inner `Vec<f64>` holds the values of all dependent variables. For scalar ODEs the inner vector has length 1; for systems it has length equal to the number of equations. |
+
+---
+
+## `pub enum BoundaryCondition`
+
+Encodes the two standard forms of boundary data for ODE problems.
+
+```rust
+#[derive(Debug, Clone)]
+pub enum BoundaryCondition {
+    /// Initial value problem: state y0 known at time t0
+    InitialValue {
+        t0: f64,
+        y0: Vec<f64>,
+    },
+    /// Boundary value problem: partial state known at both endpoints
+    BoundaryValue {
+        ta: f64,
+        tb: f64,
+        ya: Vec<f64>,
+        yb: Vec<f64>,
+    },
+}
+```
+
+| Variant | Fields | Use case |
+|---|---|---|
+| `InitialValue` | `t0`, `y0` | Standard Cauchy / IVP problems where all state is known at the start. |
+| `BoundaryValue` | `ta`, `tb`, `ya`, `yb` | BVPs where partial state is specified at both ends of the domain. |
+
+---
+
+## `pub struct DifferentialEquations`
+
+A zero-sized unit struct grouping all ODE solver methods.
+
+```rust
+pub struct DifferentialEquations;
+```
+
+---
+
+### `solve_ode_first_order`
+
+Solves a scalar first-order ODE `dy/dt = f(t, y)` using the **fourth-order Runge-Kutta (RK4)** method. The expression `f` is evaluated symbolically at each stage of every step by substituting the current `t` and `y` values via the engine.
+
+**RK4 update rule** (per step of size `h`):
+```
+k1 = f(t,       y)
+k2 = f(t + h/2, y + h*k1/2)
+k3 = f(t + h/2, y + h*k2/2)
+k4 = f(t + h,   y + h*k3)
+y  ← y + h*(k1 + 2*k2 + 2*k3 + k4)/6
+```
+
+```rust
+pub fn solve_ode_first_order(
+    f: &Expr,
+    t_var: &str,
+    y_var: &str,
+    initial_condition: (f64, f64),
+    t_final: f64,
+    steps: usize,
+) -> Result<ODESolution, MathError>
+```
+
+<ParamField path="f" type="&Expr" required>
+  The right-hand side expression `f(t, y)`. Must evaluate to `Expr::Number` when `t_var` and `y_var` are substituted with numeric values.
+</ParamField>
+
+<ParamField path="t_var" type="&str" required>
+  The name of the independent variable (time). Bound at each evaluation.
+</ParamField>
+
+<ParamField path="y_var" type="&str" required>
+  The name of the dependent variable (state). Bound at each stage of RK4.
+</ParamField>
+
+<ParamField path="initial_condition" type="(f64, f64)" required>
+  Tuple `(t0, y0)` — the initial time and initial state value.
+</ParamField>
+
+<ParamField path="t_final" type="f64" required>
+  The end time of integration. The step size is computed as `h = (t_final - t0) / steps`.
+</ParamField>
+
+<ParamField path="steps" type="usize" required>
+  Number of equal sub-intervals. The solution grid has `steps + 1` points.
+</ParamField>
+
+**Returns** `Ok(ODESolution)` with `t` and `y` vectors, or `Err(MathError::InvalidOperation)` if `f` evaluates to a non-numeric result at any stage.
+
+```rust
+use mathcore::differential::DifferentialEquations;
+use mathcore::parser::Parser;
+
+// dy/dt = -y,  y(0) = 1  →  y(t) = e^{-t}
+let f = Parser::parse("-y").unwrap();
+let sol = DifferentialEquations::solve_ode_first_order(
+    &f, "t", "y",
+    (0.0, 1.0), // y(0) = 1
+    1.0,        // integrate to t = 1
+    100,        // 100 steps
+).unwrap();
+
+let y_at_1 = sol.y.last().unwrap()[0];
+println!("y(1) ≈ {:.6}", y_at_1); // ≈ 0.367879  (e^{-1})
+assert!((y_at_1 - 0.3679).abs() < 0.01);
+```
+
+---
+
+### `euler_method`
+
+Solves `dy/dt = f(t, y)` using the simple first-order **forward Euler** method. Less accurate than RK4 but computationally cheaper and useful for pedagogical comparison.
+
+```rust
+pub fn euler_method(
+    f: &Expr,
+    t_var: &str,
+    y_var: &str,
+    initial_condition: (f64, f64),
+    t_final: f64,
+    steps: usize,
+) -> Result<ODESolution, MathError>
+```
+
+Parameters and return value are identical to `solve_ode_first_order`. The update rule is `y ← y + h * f(t, y)`.
+
+---
+
+### `solve_stiff_ode`
+
+Solves a stiff first-order scalar ODE using the **implicit (backward) Euler** method with Newton iteration to resolve the implicit equation at each step. The `jacobian` parameter optionally supplies a symbolic expression for `∂f/∂y`; when `None`, a numerical finite-difference approximation is used.
+
+```rust
+pub fn solve_stiff_ode(
+    f: &Expr,
+    jacobian: Option<&Expr>,
+    t_var: &str,
+    y_var: &str,
+    initial_condition: (f64, f64),
+    t_final: f64,
+    steps: usize,
+    tolerance: f64,
+) -> Result<ODESolution, MathError>
+```
+
+<ParamField path="f" type="&Expr" required>
+  The right-hand side expression `f(t, y)`.
+</ParamField>
+
+<ParamField path="jacobian" type="Option<&Expr>" required>
+  Optional expression for `∂f/∂y`. When `None`, the Jacobian is approximated numerically with a finite-difference step of `1e-8`.
+</ParamField>
+
+<ParamField path="t_var" type="&str" required>
+  Independent variable name.
+</ParamField>
+
+<ParamField path="y_var" type="&str" required>
+  Dependent variable name.
+</ParamField>
+
+<ParamField path="initial_condition" type="(f64, f64)" required>
+  Tuple `(t0, y0)`.
+</ParamField>
+
+<ParamField path="t_final" type="f64" required>
+  End time.
+</ParamField>
+
+<ParamField path="steps" type="usize" required>
+  Number of time steps.
+</ParamField>
+
+<ParamField path="tolerance" type="f64" required>
+  Newton-iteration convergence tolerance. The inner Newton loop runs up to 10 iterations; it terminates early when `|residual| < tolerance`.
+</ParamField>
+
+---
+
+### `solve_ode_second_order`
+
+Reduces a second-order linear ODE `y'' + p(x)*y' + q(x)*y = r(x)` to a system of two first-order equations and solves it with RK4.
+
+```rust
+pub fn solve_ode_second_order(
+    p: &Expr,
+    q: &Expr,
+    r: &Expr,
+    x_var: &str,
+    initial_conditions: (f64, f64, f64),
+    x_final: f64,
+    steps: usize,
+) -> Result<ODESolution, MathError>
+```
+
+<ParamField path="p" type="&Expr" required>
+  Coefficient of `y'` (may depend on `x_var`).
+</ParamField>
+
+<ParamField path="q" type="&Expr" required>
+  Coefficient of `y` (may depend on `x_var`).
+</ParamField>
+
+<ParamField path="r" type="&Expr" required>
+  The forcing (right-hand side) function (may depend on `x_var`).
+</ParamField>
+
+<ParamField path="x_var" type="&str" required>
+  The name of the independent variable.
+</ParamField>
+
+<ParamField path="initial_conditions" type="(f64, f64, f64)" required>
+  Tuple `(x0, y(x0), y'(x0))` — starting position, value, and first derivative.
+</ParamField>
+
+<ParamField path="x_final" type="f64" required>
+  End of the integration domain.
+</ParamField>
+
+<ParamField path="steps" type="usize" required>
+  Number of steps. Each `y` vector in the solution contains `[y, y']` at the corresponding `x`.
+</ParamField>
+
+---
+
+### `solve_ode_system`
+
+Solves a system of `n` coupled first-order ODEs `dy_i/dt = f_i(t, y₁, ..., y_n)` simultaneously using RK4.
+
+```rust
+pub fn solve_ode_system(
+    functions: &[Expr],
+    t_var: &str,
+    y_vars: &[String],
+    initial_conditions: (f64, Vec<f64>),
+    t_final: f64,
+    steps: usize,
+) -> Result<ODESolution, MathError>
+```
+
+<ParamField path="functions" type="&[Expr]" required>
+  Slice of expressions `f₁, ..., fₙ`. Must have the same length as `y_vars` and `initial_conditions.1`.
+</ParamField>
+
+<ParamField path="t_var" type="&str" required>
+  The independent variable name.
+</ParamField>
+
+<ParamField path="y_vars" type="&[String]" required>
+  Names of the dependent variables in the same order as `functions`.
+</ParamField>
+
+<ParamField path="initial_conditions" type="(f64, Vec<f64>)" required>
+  Tuple `(t0, [y₁(t0), y₂(t0), ..., yₙ(t0)])`.
+</ParamField>
+
+<ParamField path="t_final" type="f64" required>
+  Integration end time.
+</ParamField>
+
+<ParamField path="steps" type="usize" required>
+  Number of time steps. Each `y` inner vector has length `n`.
+</ParamField>
+
+```rust
+use mathcore::differential::DifferentialEquations;
+use mathcore::parser::Parser;
+
+// Circular motion:  dx/dt = -y,  dy/dt = x
+// x(0) = 1, y(0) = 0  →  x ≈ cos(t), y ≈ sin(t)
+let f1 = Parser::parse("-y").unwrap();
+let f2 = Parser::parse("x").unwrap();
+
+let sol = DifferentialEquations::solve_ode_system(
+    &[f1, f2],
+    "t",
+    &["x".to_string(), "y".to_string()],
+    (0.0, vec![1.0, 0.0]),
+    6.283185, // 2π
+    1000,
+).unwrap();
+
+let final_x = sol.y.last().unwrap()[0];
+let final_y = sol.y.last().unwrap()[1];
+println!("x(2π) ≈ {:.4}", final_x); // ≈ 1.0
+println!("y(2π) ≈ {:.4}", final_y); // ≈ 0.0
+```
+
+---
+
+## `pub struct PDESolver`
+
+Implements finite-difference PDE solvers for the three classical second-order PDEs.
+
+```rust
+pub struct PDESolver;
+```
+
+---
+
+### `solve_heat_equation`
+
+Solves the 1-D heat equation `∂u/∂t = α ∂²u/∂x²` using the explicit (forward-in-time, centred-in-space) finite-difference scheme. Enforces the CFL-like stability criterion `α * dt/dx² ≤ 0.5`; violating it returns an error.
+
+```rust
+pub fn solve_heat_equation(
+    alpha: f64,
+    initial_condition: &dyn Fn(f64) -> f64,
+    boundary_left: f64,
+    boundary_right: f64,
+    x_range: (f64, f64),
+    t_final: f64,
+    nx: usize,
+    nt: usize,
+) -> Result<Vec<Vec<f64>>, MathError>
+```
+
+<ParamField path="alpha" type="f64" required>
+  Thermal diffusivity coefficient.
+</ParamField>
+
+<ParamField path="initial_condition" type="&dyn Fn(f64) -> f64" required>
+  Closure evaluated at each spatial grid point to set `u(x, 0)`.
+</ParamField>
+
+<ParamField path="boundary_left" type="f64" required>
+  Dirichlet boundary value at `x = x_min` for all `t > 0`.
+</ParamField>
+
+<ParamField path="boundary_right" type="f64" required>
+  Dirichlet boundary value at `x = x_max` for all `t > 0`.
+</ParamField>
+
+<ParamField path="x_range" type="(f64, f64)" required>
+  Spatial domain `(x_min, x_max)`.
+</ParamField>
+
+<ParamField path="t_final" type="f64" required>
+  Total simulation time.
+</ParamField>
+
+<ParamField path="nx" type="usize" required>
+  Number of spatial grid points.
+</ParamField>
+
+<ParamField path="nt" type="usize" required>
+  Number of time steps.
+</ParamField>
+
+**Returns** `Ok(Vec<Vec<f64>>)` of shape `nt × nx` containing the field `u(t, x)`, or `Err` if the stability criterion is violated.
+
+---
+
+### `solve_wave_equation`
+
+Solves the 1-D wave equation `∂²u/∂t² = c² ∂²u/∂x²` using an explicit second-order finite-difference scheme. Enforces the CFL condition `c * dt/dx ≤ 1`.
+
+```rust
+pub fn solve_wave_equation(
+    c: f64,
+    initial_position: &dyn Fn(f64) -> f64,
+    initial_velocity: &dyn Fn(f64) -> f64,
+    x_range: (f64, f64),
+    t_final: f64,
+    nx: usize,
+    nt: usize,
+) -> Result<Vec<Vec<f64>>, MathError>
+```
+
+<ParamField path="c" type="f64" required>
+  Wave propagation speed.
+</ParamField>
+
+<ParamField path="initial_position" type="&dyn Fn(f64) -> f64" required>
+  Sets `u(x, 0)` — the initial displacement profile.
+</ParamField>
+
+<ParamField path="initial_velocity" type="&dyn Fn(f64) -> f64" required>
+  Sets `∂u/∂t(x, 0)` — the initial velocity profile.
+</ParamField>
+
+---
+
+### `solve_laplace_equation`
+
+Solves the 2-D Laplace equation `∇²u = 0` on a rectangular domain using Gauss-Seidel iteration. Boundary values are supplied via a closure that returns `Some(value)` at boundary points and `None` at interior points.
+
+```rust
+pub fn solve_laplace_equation(
+    boundary_conditions: &dyn Fn(f64, f64) -> Option<f64>,
+    x_range: (f64, f64),
+    y_range: (f64, f64),
+    nx: usize,
+    ny: usize,
+    tolerance: f64,
+    max_iterations: usize,
+) -> Result<Vec<Vec<f64>>, MathError>
+```
+
+<ParamField path="boundary_conditions" type="&dyn Fn(f64, f64) -> Option<f64>" required>
+  Given coordinates `(x, y)`, returns `Some(u)` to fix the value as a boundary condition, or `None` to mark the point as an interior unknown.
+</ParamField>
+
+<ParamField path="tolerance" type="f64" required>
+  Gauss-Seidel convergence threshold. Iteration stops early when the maximum change in any cell drops below this value.
+</ParamField>
+
+<ParamField path="max_iterations" type="usize" required>
+  Hard upper bound on iteration count regardless of convergence.
+</ParamField>

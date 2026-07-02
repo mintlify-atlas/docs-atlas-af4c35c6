@@ -1,20 +1,82 @@
 ---
-title: "Introduction"
-description: "Welcome to your project"
+title: "MathCore: Symbolic Math Library for Rust"
+sidebarTitle: "Home"
+description: "MathCore is a computer algebra system for Rust. Differentiate, integrate, solve equations, and do matrix algebra — all symbolically."
 ---
 
-Write a short description of your product here. What it does, who it's for, and what they can accomplish with it.
+MathCore is a symbolic math library and computer algebra system (CAS) for Rust. It lets you parse math expressions from strings, manipulate them symbolically, and run numerical methods — all from a single ergonomic API. Whether you need symbolic differentiation, ODE solving, FFT, or arbitrary-precision arithmetic, MathCore provides it as a native Rust crate with `no_std` support.
 
-<Tip>
-  Ready to make this your own? Start by editing this page. Update your `docs.json` file to customize your site. Then fill out the [Quickstart](/quickstart) page.
-</Tip>
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get MathCore running in your project in under five minutes
+  </Card>
+  <Card title="Installation" icon="box" href="/installation">
+    Add MathCore to your Cargo.toml with the right feature flags
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/mathcore">
+    Full reference for every public type, method, and module
+  </Card>
+  <Card title="Core Concepts" icon="book" href="/concepts/expressions">
+    Understand the Expr tree, parsing, and error handling
+  </Card>
+</CardGroup>
 
-<Card title="Quickstart" icon="rocket" href="/quickstart">
-  This card links to the quickstart page in your project.
-</Card>
-<Card title="Components" icon="puzzle-piece" href="https://mintlify.com/docs/components">
-  Add cards, callouts, steps, tabs, and more to design and structure your pages.
-</Card>
-<Card title="Settings" icon="gear" href="https://mintlify.com/docs/organize/settings">
-  Set your site name, branding, and navigation in the `docs.json` file.
-</Card>
+## What MathCore can do
+
+<CardGroup cols={3}>
+  <Card title="Calculus" icon="function" href="/calculus/differentiation">
+    Symbolic differentiation, integration, and limits
+  </Card>
+  <Card title="Equation Solving" icon="equals" href="/algebra/equation-solving">
+    Linear, quadratic, and numerical root finding
+  </Card>
+  <Card title="Matrix Algebra" icon="table" href="/advanced/matrix-operations">
+    Determinants, eigenvalues, LU/QR/SVD decomposition
+  </Card>
+  <Card title="Optimization" icon="chart-line" href="/advanced/optimization">
+    Gradients, Hessians, gradient descent, Taylor series
+  </Card>
+  <Card title="Differential Equations" icon="wave-sine" href="/advanced/differential-equations">
+    ODE and PDE solvers using RK4, Euler, and stiff methods
+  </Card>
+  <Card title="Arbitrary Precision" icon="infinity" href="/advanced/arbitrary-precision">
+    Exact rational arithmetic using BigInt and BigRational
+  </Card>
+</CardGroup>
+
+## Getting started
+
+<Steps>
+  <Step title="Add the dependency">
+    Run `cargo add mathcore` or add it manually to `Cargo.toml`:
+    ```toml
+    [dependencies]
+    mathcore = "0.3.1"
+    ```
+  </Step>
+  <Step title="Import MathCore">
+    ```rust
+    use mathcore::MathCore;
+    ```
+  </Step>
+  <Step title="Parse and evaluate">
+    ```rust
+    let math = MathCore::new();
+    let result = math.calculate("2 + 3 * 4").unwrap();
+    println!("{}", result); // 14
+    ```
+  </Step>
+  <Step title="Do symbolic math">
+    ```rust
+    let derivative = MathCore::differentiate("x^2 + 2*x + 1", "x").unwrap();
+    println!("{}", derivative); // 2*x + 2
+
+    let roots = MathCore::solve("x^2 - 4", "x").unwrap();
+    println!("{:?}", roots); // [2, -2]
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  MathCore supports `no_std` environments. See the [no_std guide](/guides/no-std) for configuration details.
+</Note>

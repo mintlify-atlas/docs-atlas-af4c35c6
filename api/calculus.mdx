@@ -1,0 +1,299 @@
+---
+title: "mathcore::calculus — Calculus Operations Module"
+sidebarTitle: "calculus"
+description: "API reference for mathcore::calculus: Calculus struct with differentiate, integrate, and numerical_integrate, plus the limits submodule with LimitDirection."
+---
+
+The `mathcore::calculus` module provides symbolic differentiation, symbolic integration, and numerical integration over arbitrary expressions. It also exposes a `limits` submodule for computing one-sided and two-sided limits, evaluating continuity, and applying L'Hôpital's rule. All operations work on the `Expr` AST type and return `Result` values carrying a `MathError` on failure.
+
+---
+
+## `pub struct Calculus`
+
+A zero-sized unit struct that acts as a namespace for all calculus operations. Every method is a free associated function — no instance is required.
+
+```rust
+pub struct Calculus;
+```
+
+### `differentiate`
+
+Symbolically differentiates `expr` with respect to the variable named `var`. The result is automatically simplified with basic algebraic identities (elimination of zero/one coefficients, double-negation collapse, etc.) before being returned.
+
+Supported expression forms include constants, symbols, polynomials, quotients, the power rule (including the chain rule for composite exponents), negation, absolute value, and the standard transcendental functions `sin`, `cos`, `tan`, `sec`, `ln`, `exp`, and `sqrt`. Encountering an unsupported form returns `Err(MathError::InvalidOperation)`.
+
+```rust
+pub fn differentiate(expr: &Expr, var: &str) -> Result<Expr, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The symbolic expression to differentiate. Must be a valid `Expr` node; complex sub-expressions are handled recursively.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The name of the differentiation variable. Any `Expr::Symbol` whose string matches `var` is treated as the independent variable; all other symbols are treated as constants.
+</ParamField>
+
+**Returns** `Ok(Expr)` containing the derivative, or `Err(MathError)` if the expression contains an unsupported operation.
+
+```rust
+use mathcore::calculus::Calculus;
+use mathcore::parser::Parser;
+
+// Differentiate x^3 + 2*x with respect to x → 3*x^2 + 2
+let expr = Parser::parse("x^3 + 2*x").unwrap();
+let deriv = Calculus::differentiate(&expr, "x").unwrap();
+println!("{}", deriv); // 3 * x^2 + 2
+
+// Differentiate sin(x^2) with respect to x → cos(x^2) * 2*x  (chain rule)
+let expr2 = Parser::parse("sin(x^2)").unwrap();
+let deriv2 = Calculus::differentiate(&expr2, "x").unwrap();
+println!("{}", deriv2);
+
+// Differentiate ln(x) → 1/x
+let expr3 = Parser::parse("ln(x)").unwrap();
+let deriv3 = Calculus::differentiate(&expr3, "x").unwrap();
+println!("{}", deriv3);
+```
+
+---
+
+### `integrate`
+
+Computes the symbolic (indefinite) integral of `expr` with respect to `var`. The following patterns are handled analytically:
+
+| Input form | Result |
+|---|---|
+| constant `n` | `n * var` |
+| `var` | `var^2 / 2` |
+| `var^n` (n ≠ −1) | `var^(n+1) / (n+1)` |
+| `var^(−1)` | `ln(var)` |
+| `sin(var)` | `−cos(var)` |
+| `cos(var)` | `sin(var)` |
+| `exp(var)` | `exp(var)` |
+| sum / difference | term-by-term integration |
+| constant × f(var) | constant extracted outside |
+
+Expressions that do not match a known pattern are returned as an unevaluated `Expr::Integral` node so downstream code can represent the result symbolically.
+
+```rust
+pub fn integrate(expr: &Expr, var: &str) -> Result<Expr, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The integrand expression. Must be a valid `Expr` node.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The integration variable name. Symbols matching this name are treated as the variable; all others are constants pulled outside the integral.
+</ParamField>
+
+**Returns** `Ok(Expr)` with the antiderivative (no constant of integration is appended), or `Err(MathError)` on failure.
+
+```rust
+use mathcore::calculus::Calculus;
+use mathcore::parser::Parser;
+
+// Integrate x^2 → x^3/3
+let expr = Parser::parse("x^2").unwrap();
+let integral = Calculus::integrate(&expr, "x").unwrap();
+println!("{}", integral);
+
+// Integrate sin(x) → -cos(x)
+let expr2 = Parser::parse("sin(x)").unwrap();
+let integral2 = Calculus::integrate(&expr2, "x").unwrap();
+println!("{}", integral2);
+
+// Integrate 3*x^4 + 2*x - 7 → term-by-term
+let expr3 = Parser::parse("3*x^4 + 2*x - 7").unwrap();
+let integral3 = Calculus::integrate(&expr3, "x").unwrap();
+println!("{}", integral3);
+```
+
+---
+
+### `numerical_integrate`
+
+Approximates the definite integral of `expr` from `lower` to `upper` using **Simpson's 3/8 composite rule** (also known as the composite Simpson rule with midpoint correction). The interval is divided into `steps` equal sub-intervals; each sub-interval contributes `h * (y1 + 4*y_mid + y2) / 6`. The expression is evaluated numerically at each grid point using the engine's variable substitution.
+
+```rust
+pub fn numerical_integrate(
+    expr: &Expr,
+    var: &str,
+    lower: f64,
+    upper: f64,
+    steps: usize,
+) -> Result<f64, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The integrand. Must evaluate to a numeric `Expr::Number` at every sample point; non-numeric results produce `Err(MathError::InvalidOperation)`.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The integration variable. At each sample point the variable is bound to the current `x` value before the expression is evaluated.
+</ParamField>
+
+<ParamField path="lower" type="f64" required>
+  Lower bound of integration.
+</ParamField>
+
+<ParamField path="upper" type="f64" required>
+  Upper bound of integration.
+</ParamField>
+
+<ParamField path="steps" type="usize" required>
+  Number of sub-intervals. Higher values increase accuracy. A value of `1000` is typically sufficient for smooth functions.
+</ParamField>
+
+**Returns** `Ok(f64)` with the numerical approximation, or `Err(MathError)` if evaluation fails at any sample point.
+
+```rust
+use mathcore::calculus::Calculus;
+use mathcore::parser::Parser;
+
+// ∫₀¹ x^2 dx ≈ 0.3333...
+let expr = Parser::parse("x^2").unwrap();
+let result = Calculus::numerical_integrate(&expr, "x", 0.0, 1.0, 1000).unwrap();
+assert!((result - 1.0 / 3.0).abs() < 1e-9);
+
+// ∫₀^π sin(x) dx ≈ 2.0
+let expr2 = Parser::parse("sin(x)").unwrap();
+let pi = std::f64::consts::PI;
+let result2 = Calculus::numerical_integrate(&expr2, "x", 0.0, pi, 1000).unwrap();
+assert!((result2 - 2.0).abs() < 1e-6);
+```
+
+---
+
+## `pub mod limits`
+
+The `limits` submodule exposes `LimitDirection`, the `Limits` struct, and supporting helpers for numerically evaluating limits and checking continuity. Import it as `mathcore::calculus::limits`.
+
+```rust
+use mathcore::calculus::limits::{LimitDirection, Limits};
+```
+
+### `pub enum LimitDirection`
+
+Specifies the approach direction when computing a limit.
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LimitDirection {
+    /// Approach from values less than the target point (x → c⁻)
+    Left,
+    /// Approach from values greater than the target point (x → c⁺)
+    Right,
+    /// Verify both one-sided limits agree; return the common value or error
+    Both,
+}
+```
+
+| Variant | Description |
+|---|---|
+| `Left` | Uses sample points slightly below `point` (offset −1e-10 divided over 10 steps). |
+| `Right` | Uses sample points slightly above `point` (offset +1e-10 divided over 10 steps). |
+| `Both` | Computes left and right limits independently; returns the value when they agree within 1e-9, or `Err` when they diverge. |
+
+---
+
+### `pub struct Limits`
+
+A zero-sized unit struct namespacing all limit operations.
+
+```rust
+pub struct Limits;
+```
+
+---
+
+### `Limits::limit`
+
+Numerically approximates `lim_{var → point} expr` from the requested direction. The implementation evaluates the expression at up to ten probe points approaching `point` from the given side, then returns the converged numerical value (or the appropriate infinity symbol when divergent).
+
+```rust
+pub fn limit(
+    expr: &Expr,
+    var: &str,
+    point: f64,
+    direction: LimitDirection,
+) -> Result<Expr, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The expression whose limit is to be computed.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The variable approaching `point`.
+</ParamField>
+
+<ParamField path="point" type="f64" required>
+  The value that `var` approaches.
+</ParamField>
+
+<ParamField path="direction" type="LimitDirection" required>
+  Whether to approach from the left, right, or verify both sides agree.
+</ParamField>
+
+**Returns** `Ok(Expr::Number(n))` when the limit converges, `Ok(Expr::Symbol("∞"))` or `Ok(Expr::Symbol("-∞"))` when it diverges to infinity, or `Err(MathError::InvalidOperation)` when the limit does not exist or cannot be computed.
+
+```rust
+use mathcore::calculus::limits::{LimitDirection, Limits};
+use mathcore::parser::Parser;
+use mathcore::types::Expr;
+
+// lim_{x→2} x^2 = 4
+let expr = Parser::parse("x^2").unwrap();
+let lim = Limits::limit(&expr, "x", 2.0, LimitDirection::Both).unwrap();
+if let Expr::Number(n) = lim {
+    assert!((n - 4.0).abs() < 1e-9);
+}
+
+// lim_{x→0⁺} 1/x = ∞
+let expr2 = Parser::parse("1/x").unwrap();
+let lim2 = Limits::limit(&expr2, "x", 0.0, LimitDirection::Right).unwrap();
+println!("{}", lim2); // "∞"
+```
+
+---
+
+### `Limits::is_continuous_at`
+
+Checks whether `expr` is continuous at `var = point` by comparing the function's value at that point to its two-sided limit. Returns `true` when both exist, are finite, and agree within 1e-9.
+
+```rust
+pub fn is_continuous_at(
+    expr: &Expr,
+    var: &str,
+    point: f64,
+) -> Result<bool, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The expression to test for continuity.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The variable name at which continuity is checked.
+</ParamField>
+
+<ParamField path="point" type="f64" required>
+  The point at which continuity is tested.
+</ParamField>
+
+**Returns** `Ok(true)` if the function is continuous at `point`, `Ok(false)` if it has a discontinuity or the limit does not exist, or `Err(MathError)` if evaluation fails.
+
+```rust
+use mathcore::calculus::limits::Limits;
+use mathcore::parser::Parser;
+
+// x^2 is continuous everywhere
+let expr = Parser::parse("x^2").unwrap();
+assert!(Limits::is_continuous_at(&expr, "x", 3.0).unwrap());
+
+// 1/x has a discontinuity at 0
+let expr2 = Parser::parse("1/x").unwrap();
+assert!(!Limits::is_continuous_at(&expr2, "x", 0.0).unwrap());
+```

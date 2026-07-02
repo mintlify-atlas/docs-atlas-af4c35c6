@@ -1,0 +1,79 @@
+---
+title: "MathCore: Symbolic Math CAS for Rust"
+sidebarTitle: "Introduction"
+description: "MathCore is a symbolic math library for Rust that provides expression parsing, differentiation, integration, equation solving, matrix algebra, ODEs, FFT, and more."
+---
+
+MathCore is a computer algebra system (CAS) for Rust that lets you work with math symbolically — not just numerically. Instead of approximating results at evaluation time, MathCore manipulates expressions as symbolic trees, enabling exact differentiation, integration, equation solving, and simplification directly in your Rust programs. Whether you're building a physics simulator, an ML optimizer, or a financial calculator that demands exact arithmetic, MathCore gives you a production-ready symbolic math foundation without leaving the Rust ecosystem.
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Expression Parsing" icon="code">
+    Parse math expressions from strings with correct operator precedence, including arithmetic, trigonometric, exponential, logarithmic, and complex-number syntax.
+  </Card>
+  <Card title="Symbolic Calculus" icon="function">
+    Differentiate and integrate expressions symbolically. Supports polynomials, trigonometric functions, exponentials, and products via the chain and product rules.
+  </Card>
+  <Card title="Equation Solving" icon="equals">
+    Solve linear, quadratic, and select higher-degree equations for exact roots. Returns all solutions, including complex roots when they exist.
+  </Card>
+  <Card title="Matrix Algebra" icon="table">
+    Symbolic and numeric matrix operations powered by nalgebra: determinants, eigenvalues, LU/QR/SVD decompositions, and linear-system solvers.
+  </Card>
+  <Card title="Optimization & Autodiff" icon="chart-line">
+    Compute gradients and Hessians symbolically, run gradient descent, and expand Taylor series — building blocks for ML and numerical optimization.
+  </Card>
+  <Card title="ODE & PDE Solvers" icon="wave-square">
+    Solve ordinary and partial differential equations using RK4, Euler, implicit stiff solvers, and finite-difference methods for the heat, wave, and Laplace equations.
+  </Card>
+  <Card title="FFT & Signal Processing" icon="signal">
+    Perform fast Fourier transforms via rustfft (opt-in `fft` feature) for frequency-domain analysis and signal processing pipelines.
+  </Card>
+  <Card title="Arbitrary Precision" icon="infinity">
+    Exact rational arithmetic with `BigInt`/`BigRational`, including the ability to compute π and *e* to an arbitrary number of digits without floating-point error.
+  </Card>
+</CardGroup>
+
+## When to Use MathCore
+
+<CardGroup cols={2}>
+  <Card title="Scientific Computing" icon="flask">
+    Physics simulations and engineering calculations that require symbolic manipulation alongside numerical evaluation — limits, series expansions, and ODE integration all in one library.
+  </Card>
+  <Card title="ML & Optimization" icon="brain">
+    Automatic differentiation and symbolic gradient computation for loss functions, making it straightforward to derive and verify update rules without external AD frameworks.
+  </Card>
+  <Card title="Education" icon="graduation-cap">
+    Demonstrate calculus, linear algebra, and numerical methods concepts interactively. MathCore's human-readable `Display` output makes it easy to show step-by-step symbolic results.
+  </Card>
+  <Card title="Financial Calculations" icon="coins">
+    Exact rational arithmetic eliminates floating-point rounding in interest calculations, amortisation schedules, and any domain where precision loss is unacceptable.
+  </Card>
+</CardGroup>
+
+## `no_std` Support
+
+MathCore is built on a `#![no_std]` core and uses `alloc` throughout, so it can run in embedded or bare-metal environments. The `std`, `parallel`, and `fft` features are all opt-in — disable the default features to get a fully `no_std`-compatible build:
+
+```toml
+mathcore = { version = "0.3.1", default-features = false }
+```
+
+See the [Installation guide](/installation) for the full feature-flag reference.
+
+## Current Version
+
+The current stable release is **0.3.1** (2025-08-30). Version 0.3.0 introduced the ODE/PDE solver module (RK4, Euler, implicit stiff, heat/wave/Laplace equations). See the [changelog on GitHub](https://github.com/Nonanti/mathcore/blob/main/CHANGELOG.md) for the full history.
+
+<Note>
+  MathCore follows semantic versioning. The public API is considered stable within a minor version series.
+</Note>
+
+## Ready to Get Started?
+
+Add MathCore to your project and run your first symbolic computation in under five minutes.
+
+<Card title="Quickstart →" icon="rocket" href="/quickstart">
+  Parse expressions, differentiate, and solve equations with MathCore in a single Rust file.
+</Card>

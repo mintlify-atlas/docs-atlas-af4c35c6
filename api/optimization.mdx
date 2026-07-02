@@ -1,0 +1,279 @@
+---
+title: "mathcore::ml — Optimization and Autodiff Module"
+sidebarTitle: "optimization"
+description: "API reference for mathcore::ml::Optimization: gradient, hessian, gradient_descent, automatic_differentiation, taylor_series, and jacobian."
+---
+
+The `mathcore::ml` module provides symbolic and numerical optimization utilities through the `Optimization` struct. It builds on `mathcore::calculus::Calculus` for symbolic differentiation, enabling exact gradient and Hessian computation, gradient-descent parameter optimization, forward-mode automatic differentiation, Taylor series expansion, and Jacobian matrix evaluation at a point. All methods are free associated functions on the unit struct `Optimization`.
+
+---
+
+## `pub struct Optimization`
+
+```rust
+pub struct Optimization;
+```
+
+A zero-sized namespace struct. Import it with:
+
+```rust
+use mathcore::ml::Optimization;
+```
+
+---
+
+### `gradient`
+
+Computes the gradient of a scalar-valued expression with respect to each variable in `vars`, returning a vector of partial-derivative expressions in the same order as the input variable slice.
+
+Each partial derivative is obtained by calling `Calculus::differentiate(expr, var)`.
+
+```rust
+pub fn gradient(expr: &Expr, vars: &[String]) -> Result<Vec<Expr>, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The scalar expression to differentiate. Typically a loss function or potential energy that depends on one or more of the listed variables.
+</ParamField>
+
+<ParamField path="vars" type="&[String]" required>
+  Ordered list of variable names. The output gradient vector has the same length and ordering: `result[i]` is `∂expr/∂vars[i]`.
+</ParamField>
+
+**Returns** `Ok(Vec<Expr>)` of length `vars.len()`, or `Err(MathError)` if any partial differentiation fails.
+
+```rust
+use mathcore::ml::Optimization;
+use mathcore::parser::Parser;
+
+// ∇(x^2 + y^2) = [2x, 2y]
+let expr = Parser::parse("x^2 + y^2").unwrap();
+let vars = vec!["x".to_string(), "y".to_string()];
+let grad = Optimization::gradient(&expr, &vars).unwrap();
+
+println!("∂/∂x = {}", grad[0]); // 2 * x
+println!("∂/∂y = {}", grad[1]); // 2 * y
+```
+
+---
+
+### `hessian`
+
+Computes the Hessian matrix of second-order partial derivatives for `expr`. The result is an `n × n` matrix (as a `Vec<Vec<Expr>>`) where entry `[i][j]` equals `∂²expr / (∂vars[i] ∂vars[j])`.
+
+```rust
+pub fn hessian(expr: &Expr, vars: &[String]) -> Result<Vec<Vec<Expr>>, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The scalar-valued expression to differentiate twice.
+</ParamField>
+
+<ParamField path="vars" type="&[String]" required>
+  Variable names. The Hessian is `len(vars) × len(vars)`.
+</ParamField>
+
+**Returns** `Ok(Vec<Vec<Expr>>)` where the outer vector indexes rows and the inner vector indexes columns.
+
+```rust
+use mathcore::ml::Optimization;
+use mathcore::parser::Parser;
+
+// H(x^2 + 2*x*y + y^2) = [[2, 2], [2, 2]]
+let expr = Parser::parse("x^2 + 2*x*y + y^2").unwrap();
+let vars = vec!["x".to_string(), "y".to_string()];
+let h = Optimization::hessian(&expr, &vars).unwrap();
+
+println!("H[0][0] = {}", h[0][0]); // ∂²/∂x² = 2
+println!("H[0][1] = {}", h[0][1]); // ∂²/∂x∂y = 2
+```
+
+---
+
+### `gradient_descent`
+
+Minimises `loss_fn` using vanilla (full-batch) gradient descent. Gradients are computed once symbolically before the loop, then numerically evaluated at the current parameter values on each iteration.
+
+```
+params ← params − learning_rate × ∇loss_fn(params)
+```
+
+```rust
+pub fn gradient_descent(
+    loss_fn: &Expr,
+    initial_params: HashMap<String, f64>,
+    learning_rate: f64,
+    iterations: usize,
+) -> Result<HashMap<String, f64>, MathError>
+```
+
+<ParamField path="loss_fn" type="&Expr" required>
+  The scalar loss expression to minimise. Must evaluate to a numeric value at every parameter point visited during descent.
+</ParamField>
+
+<ParamField path="initial_params" type="HashMap<String, f64>" required>
+  Starting values for every variable that appears in `loss_fn`. The keys of this map also define which variables are treated as learnable parameters.
+</ParamField>
+
+<ParamField path="learning_rate" type="f64" required>
+  Step size multiplier applied to the gradient at each iteration. Typical values are in the range `0.001` – `0.1`.
+</ParamField>
+
+<ParamField path="iterations" type="usize" required>
+  Number of gradient-descent steps to perform. There is no early-stopping criterion; the method always runs for the full iteration count.
+</ParamField>
+
+**Returns** `Ok(HashMap<String, f64>)` with the parameter values after all iterations, or `Err(MathError)` if any gradient evaluation produces a non-numeric result.
+
+```rust
+use mathcore::ml::Optimization;
+use mathcore::parser::Parser;
+use std::collections::HashMap;
+
+// Minimise (x - 3)^2  →  converges toward x = 3
+let loss = Parser::parse("(x - 3)^2").unwrap();
+let mut init = HashMap::new();
+init.insert("x".to_string(), 0.0);
+
+let result = Optimization::gradient_descent(&loss, init, 0.1, 100).unwrap();
+println!("x* ≈ {:.4}", result["x"]); // ≈ 3.0
+```
+
+---
+
+### `automatic_differentiation`
+
+Evaluates both the function value and its derivative at a specific numeric point using symbolic differentiation followed by numeric evaluation. This is equivalent to forward-mode automatic differentiation for single-variable expressions.
+
+```rust
+pub fn automatic_differentiation(
+    expr: &Expr,
+    var: &str,
+    value: f64,
+) -> Result<(f64, f64), MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The expression to evaluate and differentiate.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The variable with respect to which the derivative is computed.
+</ParamField>
+
+<ParamField path="value" type="f64" required>
+  The numeric value at which both `expr` and its derivative are evaluated.
+</ParamField>
+
+**Returns** `Ok((f, f'))` where `f` is the function value and `f'` is the derivative value at `value`, or `Err(MathError)` if either evaluation produces a non-numeric result.
+
+```rust
+use mathcore::ml::Optimization;
+use mathcore::parser::Parser;
+
+// f(x) = sin(x) at x = π/4
+let expr = Parser::parse("sin(x)").unwrap();
+let pi_over_4 = std::f64::consts::PI / 4.0;
+let (f_val, df_val) = Optimization::automatic_differentiation(&expr, "x", pi_over_4).unwrap();
+
+println!("f(π/4)  = {:.6}", f_val);   // ≈ 0.707107
+println!("f'(π/4) = {:.6}", df_val);  // ≈ 0.707107  (cos(π/4))
+```
+
+---
+
+### `taylor_series`
+
+Computes the Taylor series expansion of `expr` about `center` up to and including terms of degree `order`. Coefficients are obtained by repeated symbolic differentiation evaluated numerically at the center point:
+
+```
+T(x) = Σ_{n=0}^{order}  [f^(n)(center) / n!] * (x - center)^n
+```
+
+Terms with a zero coefficient are still included in the sum (as `0.0 * (x − center)^n`) but do not affect evaluation.
+
+```rust
+pub fn taylor_series(
+    expr: &Expr,
+    var: &str,
+    center: f64,
+    order: usize,
+) -> Result<Expr, MathError>
+```
+
+<ParamField path="expr" type="&Expr" required>
+  The function to expand.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The expansion variable.
+</ParamField>
+
+<ParamField path="center" type="f64" required>
+  The point about which the Taylor expansion is computed. Use `0.0` for a Maclaurin series.
+</ParamField>
+
+<ParamField path="order" type="usize" required>
+  The highest power to include. An `order` of `5` yields terms up to `(x − center)^5`.
+</ParamField>
+
+**Returns** `Ok(Expr)` with the Taylor polynomial as a symbolic expression, or `Err(MathError)` if differentiation or evaluation fails.
+
+```rust
+use mathcore::ml::Optimization;
+use mathcore::parser::Parser;
+
+// Taylor series of sin(x) about 0 up to order 5
+// ≈ x - x^3/6 + x^5/120
+let expr = Parser::parse("sin(x)").unwrap();
+let taylor = Optimization::taylor_series(&expr, "x", 0.0, 5).unwrap();
+println!("{}", taylor);
+```
+
+---
+
+### `jacobian`
+
+Computes the Jacobian matrix of a vector-valued function at a specific numeric point. Entry `J[i][j]` equals `∂functions[i] / ∂vars[j]` evaluated at `point`.
+
+```rust
+pub fn jacobian(
+    functions: &[Expr],
+    vars: &[String],
+    point: &HashMap<String, f64>,
+) -> Result<DMatrix<f64>, MathError>
+```
+
+<ParamField path="functions" type="&[Expr]" required>
+  The component functions `f₁, f₂, ..., fₘ`. The Jacobian has `m` rows, one per function.
+</ParamField>
+
+<ParamField path="vars" type="&[String]" required>
+  The variables `x₁, x₂, ..., xₙ` with respect to which each partial derivative is taken. The Jacobian has `n` columns.
+</ParamField>
+
+<ParamField path="point" type="&HashMap<String, f64>" required>
+  The numeric point at which all partial derivatives are evaluated. Must contain an entry for every variable in `vars`.
+</ParamField>
+
+**Returns** `Ok(DMatrix<f64>)` of shape `m × n`, or `Err(MathError)` if any partial derivative evaluates to a non-numeric result.
+
+```rust
+use mathcore::ml::Optimization;
+use mathcore::parser::Parser;
+use std::collections::HashMap;
+
+// J of [x^2 + y, x*y] at (x=1, y=2)
+// Row 0: [2x, 1]  → [2, 1]
+// Row 1: [y,  x]  → [2, 1]
+let f1 = Parser::parse("x^2 + y").unwrap();
+let f2 = Parser::parse("x*y").unwrap();
+
+let vars = vec!["x".to_string(), "y".to_string()];
+let mut point = HashMap::new();
+point.insert("x".to_string(), 1.0);
+point.insert("y".to_string(), 2.0);
+
+let j = Optimization::jacobian(&[f1, f2], &vars, &point).unwrap();
+println!("J =\n{}", j);
+```

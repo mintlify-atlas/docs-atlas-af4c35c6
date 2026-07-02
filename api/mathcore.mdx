@@ -1,0 +1,471 @@
+---
+title: "MathCore — Primary API Entry Point"
+sidebarTitle: "MathCore"
+description: "Complete reference for the MathCore struct: all methods for parsing, evaluation, differentiation, integration, equation solving, simplification, and ASCII plotting."
+---
+
+`MathCore` is the primary entry point for nearly every operation in the library. It owns an internal `Engine` instance that handles expression evaluation and variable resolution. Instance methods — `calculate`, `evaluate`, and `evaluate_with_vars` — operate through that engine, while all CAS operations (`differentiate`, `integrate`, `solve`, `simplify`, and friends) are free-standing static methods that parse the expression string, dispatch to the appropriate subsystem, and return a symbolic `Expr` or numeric result. You construct a `MathCore` value once and reuse it across multiple calls.
+
+## Struct definition
+
+```rust
+pub struct MathCore {
+    engine: engine::Engine,
+}
+```
+
+## Constructors
+
+### `MathCore::new`
+
+```rust
+pub fn new() -> MathCore
+```
+
+Creates a new `MathCore` instance with a default `Engine`.
+
+```rust
+use mathcore::MathCore;
+
+let math = MathCore::new();
+let result = math.calculate("2 + 3 * 4").unwrap();
+assert_eq!(result, 14.0);
+```
+
+---
+
+### `MathCore::default`
+
+```rust
+impl Default for MathCore {
+    fn default() -> Self { Self::new() }
+}
+```
+
+Identical to `MathCore::new()`. Allows `MathCore` to be used wherever a `Default` bound is required.
+
+```rust
+use mathcore::MathCore;
+
+let math = MathCore::default();
+let result = math.calculate("(2 + 3) * 4").unwrap();
+assert_eq!(result, 20.0);
+```
+
+---
+
+## Instance methods
+
+### `calculate`
+
+```rust
+pub fn calculate(&self, expression: &str) -> Result<f64, MathError>
+```
+
+Parses `expression`, evaluates it with the internal engine, and returns the result as a plain `f64`. If the evaluated result is not a real number (for example, a complex or still-symbolic expression), the method returns `MathError::InvalidOperation`.
+
+<ParamField path="expression" type="&str" required>
+  A string containing a mathematical expression. Supports arithmetic operators,
+  exponentiation (`^`), standard functions (`sin`, `cos`, `exp`, `ln`, …), and
+  the constants `pi`, `e`, and `tau`.
+</ParamField>
+
+**Returns** `Ok(f64)` on success, or a `MathError` variant on failure.
+
+```rust
+use mathcore::MathCore;
+
+let math = MathCore::new();
+
+assert_eq!(math.calculate("2^3").unwrap(), 8.0);
+assert_eq!(math.calculate("10 / 2").unwrap(), 5.0);
+
+let sin_zero = math.calculate("sin(0)").unwrap();
+assert!(sin_zero.abs() < 1e-10);
+```
+
+<Warning>
+  Returns `MathError::DivisionByZero` when the engine detects division by zero
+  at evaluation time, and `MathError::ParseError` when the expression string is
+  malformed.
+</Warning>
+
+---
+
+### `evaluate`
+
+```rust
+pub fn evaluate(&self, expression: &str) -> Result<Expr, MathError>
+```
+
+Like `calculate`, but returns the fully-evaluated `Expr` tree rather than extracting a bare `f64`. This is useful when the result may be complex or when you intend to pass the expression to a further symbolic step.
+
+<ParamField path="expression" type="&str" required>
+  Mathematical expression string to parse and evaluate.
+</ParamField>
+
+**Returns** `Ok(Expr)` — the evaluated expression tree — or a `MathError`.
+
+```rust
+use mathcore::{MathCore, types::Expr};
+
+let math = MathCore::new();
+let expr = math.evaluate("2 + 3").unwrap();
+
+// The result should simplify to a Number variant
+if let Expr::Number(n) = expr {
+    assert_eq!(n, 5.0);
+}
+```
+
+---
+
+### `evaluate_with_vars`
+
+```rust
+pub fn evaluate_with_vars(
+    &self,
+    expression: &str,
+    vars: &HashMap<String, f64>,
+) -> Result<f64, MathError>
+```
+
+Evaluates `expression` after substituting runtime variable bindings supplied via `vars`. This is the recommended way to evaluate parametric expressions without rebuilding a full `Context`.
+
+<ParamField path="expression" type="&str" required>
+  Mathematical expression that may reference variable names present in `vars`.
+</ParamField>
+
+<ParamField path="vars" type="&HashMap<String, f64>" required>
+  A map from variable name to its `f64` value. Keys must match the symbol names
+  used in the expression exactly.
+</ParamField>
+
+**Returns** `Ok(f64)` when the expression evaluates to a real number, or `MathError::UndefinedVariable` when a symbol in the expression has no binding.
+
+```rust
+use mathcore::{MathCore, HashMap};
+
+let math = MathCore::new();
+let mut vars = HashMap::new();
+vars.insert("a".to_string(), 3.0);
+vars.insert("b".to_string(), 4.0);
+
+// Pythagorean theorem: a² + b² = c²
+let c_sq = math.evaluate_with_vars("a^2 + b^2", &vars).unwrap();
+assert_eq!(c_sq, 25.0);
+```
+
+<Tip>
+  `HashMap` is re-exported from `mathcore` and resolves to `std::collections::HashMap`
+  in `std` builds or `alloc::collections::BTreeMap` in `no_std` builds.
+</Tip>
+
+---
+
+## Static methods
+
+### `parse`
+
+```rust
+pub fn parse(expression: &str) -> Result<Expr, MathError>
+```
+
+Parses an expression string into an `Expr` tree without performing any evaluation. All other static methods call this internally; you can use it directly when you want the raw AST.
+
+<ParamField path="expression" type="&str" required>
+  The expression string to parse.
+</ParamField>
+
+**Returns** `Ok(Expr)` containing the parsed tree, or `MathError::ParseError` on invalid input.
+
+```rust
+use mathcore::MathCore;
+
+let expr = MathCore::parse("x^2 + 2*x + 1").unwrap();
+println!("{}", expr); // (((x ^ 2) + (2 * x)) + 1)
+```
+
+---
+
+### `differentiate`
+
+```rust
+pub fn differentiate(expression: &str, var: &str) -> Result<Expr, MathError>
+```
+
+Computes the symbolic derivative of `expression` with respect to `var` using the rules in the `calculus` subsystem.
+
+<ParamField path="expression" type="&str" required>
+  The expression to differentiate.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The differentiation variable (e.g. `"x"`).
+</ParamField>
+
+**Returns** `Ok(Expr)` — the derivative — or `MathError`.
+
+```rust
+use mathcore::MathCore;
+
+// Power rule: d/dx(x²) = 2x
+let d = MathCore::differentiate("x^2", "x").unwrap();
+println!("{}", d); // (2 * x)
+
+// Chain rule: d/dx(sin(x)) = cos(x)
+let d = MathCore::differentiate("sin(x)", "x").unwrap();
+println!("{}", d);
+
+// Polynomial: d/dx(x³ + 2x² + x + 1)
+let d = MathCore::differentiate("x^3 + 2*x^2 + x + 1", "x").unwrap();
+println!("{}", d);
+```
+
+---
+
+### `integrate`
+
+```rust
+pub fn integrate(expression: &str, var: &str) -> Result<Expr, MathError>
+```
+
+Computes the indefinite symbolic integral of `expression` with respect to `var`. The result does not include a constant of integration (`+C`).
+
+<ParamField path="expression" type="&str" required>
+  The expression to integrate.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The integration variable.
+</ParamField>
+
+**Returns** `Ok(Expr)` — the anti-derivative — or `MathError`.
+
+```rust
+use mathcore::MathCore;
+
+// ∫ x dx = x²/2
+let i = MathCore::integrate("x", "x").unwrap();
+println!("{}", i);
+
+// ∫ x² dx = x³/3
+let i = MathCore::integrate("x^2", "x").unwrap();
+println!("{}", i);
+
+// ∫ sin(x) dx = -cos(x)
+let i = MathCore::integrate("sin(x)", "x").unwrap();
+println!("{}", i);
+```
+
+<Note>
+  Not every expression has a closed-form anti-derivative. For definite numeric
+  integration use `numerical_integrate` instead.
+</Note>
+
+---
+
+### `numerical_integrate`
+
+```rust
+pub fn numerical_integrate(
+    expression: &str,
+    var: &str,
+    lower: f64,
+    upper: f64,
+) -> Result<f64, MathError>
+```
+
+Approximates the definite integral of `expression` over `[lower, upper]` using numerical quadrature (1 000 subdivisions internally).
+
+<ParamField path="expression" type="&str" required>
+  The integrand expression.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The integration variable.
+</ParamField>
+
+<ParamField path="lower" type="f64" required>
+  Lower bound of the definite integral.
+</ParamField>
+
+<ParamField path="upper" type="f64" required>
+  Upper bound of the definite integral.
+</ParamField>
+
+**Returns** `Ok(f64)` — the approximate integral value — or `MathError`.
+
+```rust
+use mathcore::MathCore;
+use std::f64::consts::PI;
+
+// ∫₀^π sin(x) dx ≈ 2
+let result = MathCore::numerical_integrate("sin(x)", "x", 0.0, PI).unwrap();
+assert!((result - 2.0).abs() < 1e-4);
+
+// ∫₀^1 x² dx = 1/3 ≈ 0.333…
+let result = MathCore::numerical_integrate("x^2", "x", 0.0, 1.0).unwrap();
+assert!((result - 1.0 / 3.0).abs() < 1e-4);
+```
+
+---
+
+### `solve`
+
+```rust
+pub fn solve(equation: &str, var: &str) -> Result<Vec<Expr>, MathError>
+```
+
+Finds the roots of `equation = 0` for the given `var`. The expression is treated as being set equal to zero; pass `"x^2 - 4"` to solve `x² - 4 = 0`.
+
+<ParamField path="equation" type="&str" required>
+  The equation expressed as `f(var) = 0`. Only the left-hand side is provided.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The variable to solve for.
+</ParamField>
+
+**Returns** `Ok(Vec<Expr>)` — one `Expr` per root — or `MathError::SolverError` when no solution exists or the solver cannot handle the expression.
+
+```rust
+use mathcore::MathCore;
+
+// x² - 4 = 0  →  x = ±2
+let roots = MathCore::solve("x^2 - 4", "x").unwrap();
+assert_eq!(roots.len(), 2);
+println!("roots: {:?}", roots);
+
+// x² + x - 6 = 0  →  x = 2, x = -3
+let roots = MathCore::solve("x^2 + x - 6", "x").unwrap();
+assert_eq!(roots.len(), 2);
+```
+
+---
+
+### `factor`
+
+```rust
+pub fn factor(expression: &str) -> Result<Expr, MathError>
+```
+
+Attempts to factor `expression` into a product of irreducible sub-expressions.
+
+<ParamField path="expression" type="&str" required>
+  The polynomial or expression to factor.
+</ParamField>
+
+**Returns** `Ok(Expr)` — the factored form — or `MathError`.
+
+```rust
+use mathcore::MathCore;
+
+let factored = MathCore::factor("x^2 - 4").unwrap();
+println!("{}", factored); // e.g. ((x + 2) * (x - 2))
+```
+
+---
+
+### `simplify`
+
+```rust
+pub fn simplify(expression: &str) -> Result<Expr, MathError>
+```
+
+Applies algebraic simplification rules to `expression`. Handles constant folding, identity elimination (`0 + x → x`, `1 * x → x`, etc.), zero-product rules, and double-negation cancellation.
+
+<ParamField path="expression" type="&str" required>
+  The expression to simplify.
+</ParamField>
+
+**Returns** `Ok(Expr)` — the simplified expression — or `MathError`.
+
+```rust
+use mathcore::MathCore;
+
+// x - x  →  0
+let s = MathCore::simplify("x - x").unwrap();
+assert!(s.is_zero());
+
+// 0 * x  →  0
+let s = MathCore::simplify("0 * x").unwrap();
+assert!(s.is_zero());
+
+// 1 * x  →  x
+let s = MathCore::simplify("1 * x").unwrap();
+println!("{}", s); // x
+
+// constant folding
+let s = MathCore::simplify("2 + 3").unwrap();
+println!("{}", s); // 5
+```
+
+<Note>
+  Additional simplification rules are planned (see the `TODO` in `lib.rs`). The
+  current rule set focuses on arithmetic identities and constant folding.
+</Note>
+
+---
+
+### `plot_ascii`
+
+```rust
+pub fn plot_ascii(
+    expression: &str,
+    var: &str,
+    x_min: f64,
+    x_max: f64,
+    width: usize,
+    height: usize,
+) -> Result<String, MathError>
+```
+
+Renders a text-mode plot of `expression` over the range `[x_min, x_max]`. Points are sampled uniformly across `width` columns, scaled to `height` rows, and marked with `*`. Non-finite values (infinities, NaN) are silently skipped.
+
+<ParamField path="expression" type="&str" required>
+  The expression to plot. Must contain exactly the variable named by `var`.
+</ParamField>
+
+<ParamField path="var" type="&str" required>
+  The independent variable (horizontal axis).
+</ParamField>
+
+<ParamField path="x_min" type="f64" required>
+  Left bound of the horizontal axis.
+</ParamField>
+
+<ParamField path="x_max" type="f64" required>
+  Right bound of the horizontal axis.
+</ParamField>
+
+<ParamField path="width" type="usize" required>
+  Number of columns in the output grid.
+</ParamField>
+
+<ParamField path="height" type="usize" required>
+  Number of rows in the output grid.
+</ParamField>
+
+**Returns** `Ok(String)` — the full plot including a title and y-range annotation — or `MathError::InvalidOperation` when no finite points can be computed.
+
+```rust
+use mathcore::MathCore;
+use std::f64::consts::PI;
+
+let plot = MathCore::plot_ascii("sin(x)", "x", 0.0, 2.0 * PI, 60, 20).unwrap();
+println!("{}", plot);
+// Plot of sin(x) from x=0 to x=6.283185307179586
+// y range: [-1.00, 1.00]
+//
+// |          *****
+// |       ***     ***
+// | ******           *
+// +-...
+```
+
+<Warning>
+  Returns `MathError::InvalidOperation` with the message `"No valid points to
+  plot"` when every sampled point evaluates to infinity or NaN — for example,
+  `plot_ascii("1/x", "x", -1.0, 1.0, …)` when `x = 0` is sampled.
+</Warning>

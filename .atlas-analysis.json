@@ -1,0 +1,149 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "MathCore",
+  "projectDescription": "A symbolic math library and computer algebra system (CAS) for Rust, supporting differentiation, integration, equation solving, matrix operations, ODEs, FFT, and arbitrary precision arithmetic.",
+  "theme": "luma",
+  "primaryColor": "#40993e",
+  "lightColor": "#183018",
+  "darkColor": "#e4e8e4",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/expressions",
+              "concepts/parsing",
+              "concepts/error-handling"
+            ]
+          },
+          {
+            "group": "Calculus",
+            "pages": [
+              "calculus/differentiation",
+              "calculus/integration",
+              "calculus/limits"
+            ]
+          },
+          {
+            "group": "Algebra & Solving",
+            "pages": [
+              "algebra/equation-solving",
+              "algebra/simplification",
+              "algebra/complex-numbers"
+            ]
+          },
+          {
+            "group": "Advanced Features",
+            "pages": [
+              "advanced/matrix-operations",
+              "advanced/optimization",
+              "advanced/differential-equations",
+              "advanced/transforms",
+              "advanced/arbitrary-precision"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/variables-and-context",
+              "guides/ascii-plotting",
+              "guides/no-std",
+              "guides/performance"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/mathcore",
+              "api/expr",
+              "api/math-error"
+            ]
+          },
+          {
+            "group": "Modules",
+            "pages": [
+              "api/calculus",
+              "api/solver",
+              "api/matrix",
+              "api/optimization",
+              "api/differential",
+              "api/transforms",
+              "api/precision"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Symbolic differentiation and integration",
+    "Equation solving (linear, quadratic, numerical via Newton-Raphson)",
+    "Limits including one-sided and at infinity",
+    "Matrix operations: determinant, eigenvalues, LU/QR/SVD decomposition",
+    "ODE and PDE solvers (RK4, Euler, stiff, heat/wave/Laplace equations)",
+    "Optimization: gradients, Hessians, autodiff, gradient descent, Taylor series",
+    "FFT and signal processing via rustfft",
+    "Arbitrary precision arithmetic with BigInt and BigRational",
+    "Complex number support",
+    "ASCII function plotting",
+    "Expression simplification",
+    "no_std compatible"
+  ],
+  "publicApiSurface": [
+    "MathCore::new() -> MathCore",
+    "MathCore::parse(expression: &str) -> Result<Expr, MathError>",
+    "MathCore::calculate(&self, expression: &str) -> Result<f64, MathError>",
+    "MathCore::evaluate(&self, expression: &str) -> Result<Expr, MathError>",
+    "MathCore::evaluate_with_vars(&self, expression: &str, vars: &HashMap<String, f64>) -> Result<f64, MathError>",
+    "MathCore::differentiate(expression: &str, var: &str) -> Result<Expr, MathError>",
+    "MathCore::integrate(expression: &str, var: &str) -> Result<Expr, MathError>",
+    "MathCore::numerical_integrate(expression: &str, var: &str, lower: f64, upper: f64) -> Result<f64, MathError>",
+    "MathCore::solve(equation: &str, var: &str) -> Result<Vec<Expr>, MathError>",
+    "MathCore::factor(expression: &str) -> Result<Expr, MathError>",
+    "MathCore::simplify(expression: &str) -> Result<Expr, MathError>",
+    "MathCore::plot_ascii(expression: &str, var: &str, x_min: f64, x_max: f64, width: usize, height: usize) -> Result<String, MathError>",
+    "Calculus::differentiate(expr: &Expr, var: &str) -> Result<Expr, MathError>",
+    "Calculus::integrate(expr: &Expr, var: &str) -> Result<Expr, MathError>",
+    "Calculus::numerical_integrate(expr: &Expr, var: &str, lower: f64, upper: f64, steps: usize) -> Result<f64, MathError>",
+    "Limits::limit(expr: &Expr, var: &str, point: f64, direction: LimitDirection) -> Result<Expr, MathError>",
+    "Limits::is_continuous_at(expr: &Expr, var: &str, point: f64) -> Result<bool, MathError>",
+    "Solver::solve(equation: &Expr, var: &str) -> Result<Vec<Expr>, MathError>",
+    "Solver::factor(expr: &Expr) -> Result<Expr, MathError>",
+    "SymbolicMatrix::from_vec(data: Vec<Vec<f64>>) -> Result<SymbolicMatrix, MathError>",
+    "SymbolicMatrix::identity(size: usize) -> SymbolicMatrix",
+    "SymbolicMatrix::determinant(&self) -> Result<Expr, MathError>",
+    "LinearAlgebra::solve_system(a: &DMatrix<f64>, b: &DVector<f64>) -> Result<DVector<f64>, MathError>",
+    "Optimization::gradient(expr: &Expr, vars: &[String]) -> Result<Vec<Expr>, MathError>",
+    "Optimization::hessian(expr: &Expr, vars: &[String]) -> Result<Vec<Vec<Expr>>, MathError>",
+    "Optimization::gradient_descent(loss_fn: &Expr, initial_params: HashMap<String, f64>, learning_rate: f64, iterations: usize) -> Result<HashMap<String, f64>, MathError>",
+    "Optimization::taylor_series(expr: &Expr, var: &str, center: f64, order: usize) -> Result<Expr, MathError>",
+    "Optimization::automatic_differentiation(expr: &Expr, var: &str, value: f64) -> Result<(f64, f64), MathError>",
+    "Optimization::jacobian(functions: &[Expr], vars: &[String], point: &HashMap<String, f64>) -> Result<DMatrix<f64>, MathError>",
+    "DifferentialEquations::solve_ode_first_order(f: &Expr, t_var: &str, y_var: &str, initial_condition: (f64, f64), t_final: f64, steps: usize) -> Result<ODESolution, MathError>",
+    "FFT::fft(input: &[Complex64]) -> Vec<Complex64>",
+    "FFT::dft(input: &[Complex64]) -> Vec<Complex64>",
+    "PrecisionNumber::from_str_with_precision(s: &str) -> Result<PrecisionNumber, MathError>",
+    "ArbitraryPrecision::compute_pi(digits: usize) -> String",
+    "Context::new() -> Context",
+    "Context::with_defaults() -> Context",
+    "Context::set_var(&mut self, name: &str, value: Expr)",
+    "Expr (enum): Number, Complex, Symbol, Binary, Unary, Function, Derivative, Integral",
+    "MathError (enum): ParseError, UndefinedVariable, UndefinedFunction, InvalidOperation, DivisionByZero, InvalidArgumentCount, SolverError, Overflow"
+  ]
+}

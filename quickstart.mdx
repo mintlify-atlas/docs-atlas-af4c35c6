@@ -1,47 +1,186 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with MathCore"
+sidebarTitle: "Quickstart"
+description: "Learn how to add MathCore to your Rust project and run your first symbolic math operations in under five minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+This guide walks you through adding MathCore to a Rust project and running your first symbolic math operations — arithmetic evaluation, symbolic differentiation, and equation solving — using real code straight from the library. By the end you will have a working program that demonstrates MathCore's core capabilities.
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+
+  <Step title="Add MathCore to your project">
+    Inside your project's root directory, run:
 
     ```bash
-    npm install your-package
+    cargo add mathcore
     ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+    Or add the dependency manually to `Cargo.toml`:
 
-    ```bash
-    your-cli start
+    ```toml
+    [dependencies]
+    mathcore = "0.3.1"
     ```
+
+    <Tip>
+      The default feature set (`std`, `parallel`, `fft`) is appropriate for most desktop and server applications. See the [Installation guide](/installation) if you need a trimmed-down or `no_std` build.
+    </Tip>
   </Step>
+
+  <Step title="Import MathCore">
+    At the top of your Rust source file, bring the main struct and the prelude into scope:
+
+    ```rust
+    use mathcore::prelude::*;
+    use mathcore::MathCore;
+    ```
+
+    The `prelude` module re-exports commonly needed types (`String`, `Vec`, `HashMap`, `fmt`, and numeric traits) in a way that works in both `std` and `no_std` environments.
+  </Step>
+
+  <Step title="Evaluate a basic arithmetic expression">
+    Create a `MathCore` instance and call `calculate` to evaluate an expression string. Operator precedence is handled automatically:
+
+    ```rust
+    use mathcore::MathCore;
+
+    fn main() {
+        let math = MathCore::new();
+
+        // basic arithmetic with correct precedence
+        let result = math.calculate("2 + 3 * 4").unwrap();
+        println!("2 + 3 * 4 = {}", result);  // 14
+
+        // parentheses override precedence
+        let result = math.calculate("(2 + 3) * 4").unwrap();
+        println!("(2 + 3) * 4 = {}", result);  // 20
+
+        // exponentiation
+        let result = math.calculate("2^8").unwrap();
+        println!("2^8 = {}", result);  // 256
+    }
+    ```
+
+    `calculate` returns `Result<f64, MathError>`, so `.unwrap()` is fine for quick scripts — use proper error handling in production code.
+  </Step>
+
+  <Step title="Differentiate an expression symbolically">
+    `MathCore::differentiate` is a static method that parses an expression string and returns its derivative as a symbolic `Expr`, which implements `Display`:
+
+    ```rust
+    use mathcore::MathCore;
+
+    fn main() {
+        // polynomial
+        let deriv = MathCore::differentiate("x^2 + 2*x + 1", "x").unwrap();
+        println!("d/dx(x^2 + 2*x + 1) = {}", deriv);  // 2*x + 2
+
+        // product rule
+        let deriv = MathCore::differentiate("x * sin(x)", "x").unwrap();
+        println!("d/dx(x * sin(x)) = {}", deriv);
+
+        // chain rule
+        let deriv = MathCore::differentiate("e^x", "x").unwrap();
+        println!("d/dx(e^x) = {}", deriv);
+
+        // cubic polynomial
+        let deriv = MathCore::differentiate("x^3 + 2*x^2 + x + 1", "x").unwrap();
+        println!("d/dx(x^3 + 2*x^2 + x + 1) = {}", deriv);
+    }
+    ```
+
+    <Note>
+      The second argument to `differentiate` is the variable to differentiate with respect to. You can use any single-character or multi-character symbol that appears in the expression.
+    </Note>
+  </Step>
+
+  <Step title="Solve an equation for its roots">
+    Pass an expression (implicitly set equal to zero) and the target variable to `MathCore::solve`. It returns a `Vec<Expr>` containing all roots:
+
+    ```rust
+    use mathcore::MathCore;
+
+    fn main() {
+        // difference of squares — two real roots
+        let roots = MathCore::solve("x^2 - 4", "x").unwrap();
+        println!("roots of x^2 - 4 = 0: {:?}", roots);  // [2, -2]
+
+        // quadratic — two real roots
+        let roots = MathCore::solve("x^2 + x - 6", "x").unwrap();
+        println!("roots of x^2 + x - 6 = 0: {:?}", roots);  // [2, -3]
+
+        // linear equation
+        let roots = MathCore::solve("2*x - 10", "x").unwrap();
+        println!("roots of 2*x - 10 = 0: {:?}", roots);  // [5]
+    }
+    ```
+
+    <Tip>
+      `MathCore::solve` supports linear, quadratic, and select higher-degree equations. For systems of linear equations, see the [Matrix Operations guide](/advanced/matrix-operations).
+    </Tip>
+  </Step>
+
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Putting it all together
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+Here is the complete `main.rs` combining all five steps:
+
+```rust
+use mathcore::prelude::*;
+use mathcore::MathCore;
+
+fn main() {
+    let math = MathCore::new();
+
+    // --- arithmetic ---
+    println!("2 + 3 * 4 = {}", math.calculate("2 + 3 * 4").unwrap());   // 14
+    println!("(2 + 3) * 4 = {}", math.calculate("(2 + 3) * 4").unwrap()); // 20
+    println!("2^8 = {}", math.calculate("2^8").unwrap());                 // 256
+
+    // --- variables ---
+    let mut vars = HashMap::new();
+    vars.insert("x".to_string(), 3.0);
+    vars.insert("y".to_string(), 4.0);
+    let dist = math.evaluate_with_vars("sqrt(x^2 + y^2)", &vars).unwrap();
+    println!("sqrt(3² + 4²) = {}", dist); // 5
+
+    // --- differentiation ---
+    let deriv = MathCore::differentiate("x^2 + 2*x + 1", "x").unwrap();
+    println!("d/dx(x^2 + 2*x + 1) = {}", deriv); // 2*x + 2
+
+    // --- equation solving ---
+    let roots = MathCore::solve("x^2 - 4", "x").unwrap();
+    println!("roots of x^2 - 4 = 0: {:?}", roots); // [2, -2]
+
+    // --- integration ---
+    let integral = MathCore::integrate("x^2", "x").unwrap();
+    println!("∫x² dx = {}", integral);
+
+    let area = MathCore::numerical_integrate("x^2", "x", 0.0, 1.0).unwrap();
+    println!("∫₀¹ x² dx = {:.6}", area); // ≈ 0.333333
+}
+```
+
+Run it with:
+
+```bash
+cargo run
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Calculus & Differentiation" icon="function" href="/calculus/differentiation">
+    Symbolic and numerical differentiation, limits, Taylor series, and integration by parts.
+  </Card>
+  <Card title="Algebra & Equation Solving" icon="equals" href="/algebra/equation-solving">
+    Solve linear, quadratic, and higher-degree equations; factor and simplify expressions.
+  </Card>
+  <Card title="Matrix Operations" icon="table" href="/advanced/matrix-operations">
+    Symbolic matrices, determinants, eigenvalues, decompositions, and linear-system solvers.
+  </Card>
+  <Card title="API Reference" icon="book" href="/api/mathcore">
+    Full API documentation for all public types, methods, and modules in MathCore.
+  </Card>
+</CardGroup>

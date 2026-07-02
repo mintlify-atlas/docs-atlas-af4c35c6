@@ -1,0 +1,315 @@
+---
+title: "mathcore::precision — Arbitrary Precision Arithmetic"
+sidebarTitle: "precision"
+description: "API reference for mathcore::precision: PrecisionNumber enum with exact rational and integer arithmetic backed by BigInt and BigRational, and ArbitraryPrecision for computing constants."
+---
+
+The `mathcore::precision` module provides lossless numerical computation through the `PrecisionNumber` enum, which unifies exact rational arithmetic (`BigRational`), arbitrary-precision integers (`BigInt`), and ordinary floating-point values (`f64`) under a single type. The companion `ArbitraryPrecision` struct computes mathematical constants such as π and e to user-specified precision using convergent rational series.
+
+The backing types `BigInt` and `BigRational` come from the [`num-bigint`](https://docs.rs/num-bigint) and [`num-rational`](https://docs.rs/num-rational) crates respectively. Mixed-type arithmetic is handled by promoting both operands to `BigRational` before operating.
+
+---
+
+## `pub enum PrecisionNumber`
+
+The central type of the module. Holds a number in one of three precision representations.
+
+```rust
+#[derive(Debug, Clone)]
+pub enum PrecisionNumber {
+    /// Exact rational number p/q stored as a BigRational
+    Exact(BigRational),
+    /// IEEE-754 double-precision floating point
+    Float(f64),
+    /// Arbitrary-precision integer stored as a BigInt
+    Integer(BigInt),
+}
+```
+
+| Variant | Backing type | Use case |
+|---|---|---|
+| `Exact(BigRational)` | `num_rational::BigRational` | Rational arithmetic without rounding, e.g. `1/3 + 1/6 = 1/2` exactly. |
+| `Float(f64)` | `f64` | Approximate values; used as a fallback when exact representation is unavailable. |
+| `Integer(BigInt)` | `num_bigint::BigInt` | Whole numbers of any size, e.g. factorials, cryptographic primes. |
+
+---
+
+### `from_f64`
+
+Constructs a `PrecisionNumber` from an `f64`. If the value is finite and has no fractional part, it is stored as `Integer(BigInt)`. Otherwise it is stored as `Float(f64)`.
+
+```rust
+pub fn from_f64(value: f64) -> PrecisionNumber
+```
+
+<ParamField path="value" type="f64" required>
+  The floating-point value to convert. Integral values such as `4.0` become `Integer(4)`; fractional values such as `3.14` become `Float(3.14)`.
+</ParamField>
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let n = PrecisionNumber::from_f64(42.0);
+println!("{}", n); // 42
+
+let f = PrecisionNumber::from_f64(3.14);
+println!("{}", f); // 3.14
+```
+
+---
+
+### `from_str_with_precision`
+
+Parses a string into a `PrecisionNumber`, preserving exactness where possible. The parsing rules are applied in order:
+
+1. **Integer** — if the string is a valid integer literal (e.g. `"42"`, `"-7"`), returns `Integer(BigInt)`.
+2. **Rational** — if the string contains a `/` (e.g. `"3/4"`, `"-1/7"`), parses numerator and denominator and returns `Exact(BigRational)`.
+3. **Decimal** — if the string contains a `.` (e.g. `"2.5"`, `"0.333"`), converts the decimal to an exact rational (e.g. `25/10`), returning `Exact(BigRational)`.
+4. **Float fallback** — attempts `str.parse::<f64>()` and returns `Float`.
+
+```rust
+pub fn from_str_with_precision(s: &str) -> Result<PrecisionNumber, MathError>
+```
+
+<ParamField path="s" type="&str" required>
+  A string representation of the number. Supported formats: integer literals, `"p/q"` fraction notation, and decimal notation.
+</ParamField>
+
+**Returns** `Ok(PrecisionNumber)` on success, or `Err(MathError::ParseError)` when the string cannot be parsed in any supported format.
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let one_third = PrecisionNumber::from_str_with_precision("1/3").unwrap();
+println!("{}", one_third); // 1/3
+
+let decimal = PrecisionNumber::from_str_with_precision("2.5").unwrap();
+println!("{}", decimal); // 5/2  (exact rational)
+
+let integer = PrecisionNumber::from_str_with_precision("100").unwrap();
+println!("{}", integer); // 100
+```
+
+---
+
+### `to_rational`
+
+Converts the `PrecisionNumber` to a `BigRational`. For `Exact` and `Integer` variants this is lossless. For `Float`, the conversion uses `BigRational::from_float`, falling back to `BigRational::zero()` for non-finite values.
+
+```rust
+pub fn to_rational(&self) -> BigRational
+```
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let n = PrecisionNumber::from_str_with_precision("3/7").unwrap();
+let r = n.to_rational();
+println!("{}/{}", r.numer(), r.denom()); // 3/7
+```
+
+---
+
+### `add`
+
+Adds two `PrecisionNumber` values, preserving the highest level of precision available:
+
+- `Integer + Integer` → `Integer`
+- `Exact + Exact` → `Exact`
+- `Float + Float` → `Float`
+- Mixed types → both promoted to `BigRational`, result is `Exact`
+
+```rust
+pub fn add(&self, other: &PrecisionNumber) -> PrecisionNumber
+```
+
+<ParamField path="other" type="&PrecisionNumber" required>
+  The value to add to `self`.
+</ParamField>
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let a = PrecisionNumber::from_str_with_precision("1/3").unwrap();
+let b = PrecisionNumber::from_str_with_precision("1/6").unwrap();
+let sum = a.add(&b);
+println!("{}", sum); // 1/2
+```
+
+---
+
+### `subtract`
+
+Subtracts `other` from `self` using the same precision-preservation rules as `add`.
+
+```rust
+pub fn subtract(&self, other: &PrecisionNumber) -> PrecisionNumber
+```
+
+<ParamField path="other" type="&PrecisionNumber" required>
+  The value to subtract from `self`.
+</ParamField>
+
+---
+
+### `multiply`
+
+Multiplies two `PrecisionNumber` values with the same precision-preservation rules as `add`.
+
+```rust
+pub fn multiply(&self, other: &PrecisionNumber) -> PrecisionNumber
+```
+
+<ParamField path="other" type="&PrecisionNumber" required>
+  The multiplier.
+</ParamField>
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let a = PrecisionNumber::from_str_with_precision("2.5").unwrap();
+let b = PrecisionNumber::from_str_with_precision("3.7").unwrap();
+let product = a.multiply(&b);
+println!("{}", product); // 925/100  (= 9.25 exactly)
+```
+
+---
+
+### `divide`
+
+Divides `self` by `other`. Returns `Err(MathError::DivisionByZero)` when `other` is zero.
+
+```rust
+pub fn divide(&self, other: &PrecisionNumber) -> Result<PrecisionNumber, MathError>
+```
+
+<ParamField path="other" type="&PrecisionNumber" required>
+  The divisor. Must not be zero.
+</ParamField>
+
+**Returns** `Ok(PrecisionNumber)` on success, or `Err(MathError::DivisionByZero)` when the divisor is zero.
+
+```rust
+use mathcore::precision::PrecisionNumber;
+
+let a = PrecisionNumber::from_str_with_precision("7").unwrap();
+let b = PrecisionNumber::from_str_with_precision("3").unwrap();
+let result = a.divide(&b).unwrap();
+println!("{}", result); // 7/3
+
+// Division by zero
+let zero = PrecisionNumber::from_f64(0.0);
+assert!(a.divide(&zero).is_err());
+```
+
+---
+
+## `pub struct ArbitraryPrecision`
+
+Computes mathematical constants to arbitrary precision using rational series. All results are returned as `PrecisionNumber::Exact(BigRational)`.
+
+```rust
+pub struct ArbitraryPrecision;
+```
+
+---
+
+### `compute_pi`
+
+Approximates π using the **Bailey-Borwein-Plouffe (BBP)** formula:
+
+```
+π = Σ_{k=0}^{precision-1}  (1/16^k) * (4/(8k+1) - 2/(8k+4) - 1/(8k+5) - 1/(8k+6))
+```
+
+The result is a `PrecisionNumber::Exact(BigRational)` whose accuracy improves with higher `precision`.
+
+```rust
+pub fn compute_pi(precision: usize) -> PrecisionNumber
+```
+
+<ParamField path="precision" type="usize" required>
+  Number of BBP series terms to sum. Each additional term roughly adds ~1.2 decimal digits of accuracy. A value of `50` gives roughly 60 correct decimal digits.
+</ParamField>
+
+**Returns** `PrecisionNumber::Exact(BigRational)` approximating π.
+
+```rust
+use mathcore::precision::ArbitraryPrecision;
+
+let pi_approx = ArbitraryPrecision::compute_pi(20);
+println!("π ≈ {}", pi_approx);
+
+// Convert to f64 for comparison
+if let Some(f) = pi_approx.to_f64() {
+    println!("π ≈ {:.15}", f); // ≈ 3.141592653589793
+}
+```
+
+---
+
+### `compute_e`
+
+Approximates Euler's number e using the standard factorial series:
+
+```
+e = Σ_{n=0}^{precision-1}  1/n!
+```
+
+The result is a `PrecisionNumber::Exact(BigRational)` that converges rapidly — 20 terms yield about 18 correct decimal digits.
+
+```rust
+pub fn compute_e(precision: usize) -> PrecisionNumber
+```
+
+<ParamField path="precision" type="usize" required>
+  Number of terms to sum in the series `1 + 1/1! + 1/2! + ...`. Convergence is fast; `precision = 30` gives more than 30 correct digits.
+</ParamField>
+
+**Returns** `PrecisionNumber::Exact(BigRational)` approximating e.
+
+```rust
+use mathcore::precision::ArbitraryPrecision;
+
+let e_approx = ArbitraryPrecision::compute_e(30);
+println!("e ≈ {}", e_approx);
+
+if let Some(f) = e_approx.to_f64() {
+    println!("e ≈ {:.15}", f); // ≈ 2.718281828459045
+}
+```
+
+---
+
+## Complete example
+
+```rust
+use mathcore::precision::{ArbitraryPrecision, PrecisionNumber};
+
+fn main() {
+    // Exact rational arithmetic: 1/3 + 1/6 = 1/2
+    let a = PrecisionNumber::from_str_with_precision("1/3").unwrap();
+    let b = PrecisionNumber::from_str_with_precision("1/6").unwrap();
+    let sum = a.add(&b);
+    println!("1/3 + 1/6 = {}", sum); // 1/2
+
+    // Factorial of 20 (exact integer, no overflow)
+    let n = PrecisionNumber::from_str_with_precision("20").unwrap();
+    let fact = n.factorial().unwrap();
+    println!("20! = {}", fact); // 2432902008176640000
+
+    // High-precision π
+    let pi = ArbitraryPrecision::compute_pi(50);
+    println!("π  = {}", pi);
+
+    // High-precision e
+    let e = ArbitraryPrecision::compute_e(50);
+    println!("e  = {}", e);
+
+    // Mixed-type arithmetic promotes to Exact
+    let int_val  = PrecisionNumber::from_str_with_precision("7").unwrap();
+    let rat_val  = PrecisionNumber::from_str_with_precision("1/3").unwrap();
+    let mixed    = int_val.add(&rat_val);
+    println!("7 + 1/3 = {}", mixed); // 22/3
+}
+```

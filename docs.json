@@ -1,72 +1,111 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "MathCore",
+  "theme": "luma",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#40993e",
+    "light": "#183018",
+    "dark": "#e4e8e4"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
+  "favicon": "https://media.brand.dev/e19df2ee-cec0-42be-847f-bfa05110d781.jpg",
   "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "light": "https://media.brand.dev/30363f78-348c-426f-ad5b-22224f084909.png",
+    "dark": "https://media.brand.dev/30363f78-348c-426f-ad5b-22224f084909.png"
   },
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
     "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "type": "github",
+      "href": "https://github.com/Nonanti/mathcore"
     }
-  },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/Nonanti/mathcore"
     }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/expressions",
+              "concepts/parsing",
+              "concepts/error-handling"
+            ]
+          },
+          {
+            "group": "Calculus",
+            "pages": [
+              "calculus/differentiation",
+              "calculus/integration",
+              "calculus/limits"
+            ]
+          },
+          {
+            "group": "Algebra & Solving",
+            "pages": [
+              "algebra/equation-solving",
+              "algebra/simplification",
+              "algebra/complex-numbers"
+            ]
+          },
+          {
+            "group": "Advanced Features",
+            "pages": [
+              "advanced/matrix-operations",
+              "advanced/optimization",
+              "advanced/differential-equations",
+              "advanced/transforms",
+              "advanced/arbitrary-precision"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/variables-and-context",
+              "guides/ascii-plotting",
+              "guides/no-std",
+              "guides/performance"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/mathcore",
+              "api/expr",
+              "api/math-error"
+            ]
+          },
+          {
+            "group": "Modules",
+            "pages": [
+              "api/calculus",
+              "api/solver",
+              "api/matrix",
+              "api/optimization",
+              "api/differential",
+              "api/transforms",
+              "api/precision"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

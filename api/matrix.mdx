@@ -1,0 +1,341 @@
+---
+title: "mathcore::matrix — Symbolic Matrix Operations"
+sidebarTitle: "matrix"
+description: "API reference for mathcore::matrix: SymbolicMatrix for symbolic matrices and LinearAlgebra for solving linear systems and matrix decompositions."
+---
+
+The `mathcore::matrix` module exposes two primary types: `SymbolicMatrix`, a row-major matrix whose cells hold `Expr` nodes and thus support fully symbolic arithmetic, and `LinearAlgebra`, a namespace of numerical linear-algebra routines backed by the [nalgebra](https://nalgebra.org) crate. Together they cover construction, element access, addition, multiplication, transposition, determinant computation, eigenvalue analysis, LU/QR/SVD decompositions, and linear system solving.
+
+---
+
+## `pub struct SymbolicMatrix`
+
+A two-dimensional matrix storing `Expr` values. Dimensions are fixed at construction time; operations that require matching or compatible dimensions return `Err(MathError::InvalidOperation)` on mismatch.
+
+```rust
+#[derive(Debug, Clone)]
+pub struct SymbolicMatrix {
+    rows: usize,
+    cols: usize,
+    data: Vec<Vec<Expr>>,
+}
+```
+
+---
+
+### `new`
+
+Creates a zero-initialised matrix of the given dimensions. Every cell is set to `Expr::zero()`.
+
+```rust
+pub fn new(rows: usize, cols: usize) -> SymbolicMatrix
+```
+
+<ParamField path="rows" type="usize" required>
+  Number of rows.
+</ParamField>
+
+<ParamField path="cols" type="usize" required>
+  Number of columns.
+</ParamField>
+
+```rust
+use mathcore::matrix::SymbolicMatrix;
+
+let m = SymbolicMatrix::new(3, 4); // 3×4 zero matrix
+```
+
+---
+
+### `from_vec`
+
+Constructs a `SymbolicMatrix` from a nested `Vec<Vec<f64>>`. Each inner `f64` value is wrapped in `Expr::Number`. Returns an error if the outer vector is empty or any row has an inconsistent length.
+
+```rust
+pub fn from_vec(data: Vec<Vec<f64>>) -> Result<SymbolicMatrix, MathError>
+```
+
+<ParamField path="data" type="Vec<Vec<f64>>" required>
+  Outer vector represents rows; each inner vector represents columns. All inner vectors must have the same length.
+</ParamField>
+
+**Returns** `Ok(SymbolicMatrix)` or `Err(MathError::InvalidOperation)` for an empty or jagged input.
+
+```rust
+use mathcore::matrix::SymbolicMatrix;
+
+let m = SymbolicMatrix::from_vec(vec![
+    vec![1.0, 2.0],
+    vec![3.0, 4.0],
+]).unwrap();
+```
+
+---
+
+### `identity`
+
+Creates the `size × size` identity matrix with `Expr::one()` on the diagonal and `Expr::zero()` elsewhere.
+
+```rust
+pub fn identity(size: usize) -> SymbolicMatrix
+```
+
+<ParamField path="size" type="usize" required>
+  The dimension of the square identity matrix.
+</ParamField>
+
+```rust
+use mathcore::matrix::SymbolicMatrix;
+
+let i3 = SymbolicMatrix::identity(3); // 3×3 identity
+```
+
+---
+
+### `get`
+
+Returns an immutable reference to the `Expr` stored at `(row, col)`, or `None` when the indices are out of bounds.
+
+```rust
+pub fn get(&self, row: usize, col: usize) -> Option<&Expr>
+```
+
+<ParamField path="row" type="usize" required>
+  Zero-based row index.
+</ParamField>
+
+<ParamField path="col" type="usize" required>
+  Zero-based column index.
+</ParamField>
+
+---
+
+### `set`
+
+Writes `value` into cell `(row, col)`. Returns `Err(MathError::InvalidOperation)` when either index is out of bounds.
+
+```rust
+pub fn set(&mut self, row: usize, col: usize, value: Expr) -> Result<(), MathError>
+```
+
+<ParamField path="row" type="usize" required>
+  Zero-based row index.
+</ParamField>
+
+<ParamField path="col" type="usize" required>
+  Zero-based column index.
+</ParamField>
+
+<ParamField path="value" type="Expr" required>
+  The symbolic expression to store in the cell.
+</ParamField>
+
+```rust
+use mathcore::matrix::SymbolicMatrix;
+use mathcore::parser::Parser;
+use mathcore::types::Expr;
+
+let mut m = SymbolicMatrix::new(2, 2);
+let expr = Parser::parse("x^2 + 1").unwrap();
+m.set(0, 0, expr).unwrap();
+
+if let Some(cell) = m.get(0, 0) {
+    println!("{}", cell);
+}
+```
+
+---
+
+### `add`
+
+Element-wise symbolic addition of two matrices. Both matrices must have the same dimensions.
+
+```rust
+pub fn add(&self, other: &SymbolicMatrix) -> Result<SymbolicMatrix, MathError>
+```
+
+<ParamField path="other" type="&SymbolicMatrix" required>
+  The matrix to add. Must have the same number of rows and columns as `self`.
+</ParamField>
+
+**Returns** `Ok(SymbolicMatrix)` with each cell holding an `Expr::Binary { op: Add, .. }` node, or `Err(MathError::InvalidOperation)` on dimension mismatch.
+
+---
+
+### `multiply`
+
+Symbolic matrix multiplication. Requires `self.cols == other.rows`.
+
+```rust
+pub fn multiply(&self, other: &SymbolicMatrix) -> Result<SymbolicMatrix, MathError>
+```
+
+<ParamField path="other" type="&SymbolicMatrix" required>
+  The right-hand matrix. Its row count must equal the column count of `self`.
+</ParamField>
+
+**Returns** `Ok(SymbolicMatrix)` of dimension `self.rows × other.cols`, or `Err(MathError::InvalidOperation)` on incompatible dimensions.
+
+```rust
+use mathcore::matrix::SymbolicMatrix;
+
+let a = SymbolicMatrix::from_vec(vec![
+    vec![1.0, 2.0],
+    vec![3.0, 4.0],
+]).unwrap();
+let b = SymbolicMatrix::from_vec(vec![
+    vec![5.0, 6.0],
+    vec![7.0, 8.0],
+]).unwrap();
+let c = a.multiply(&b).unwrap();
+println!("{}", c);
+```
+
+---
+
+### `transpose`
+
+Returns a new matrix that is the transpose of `self`. For an `m × n` matrix the result is `n × m`.
+
+```rust
+pub fn transpose(&self) -> SymbolicMatrix
+```
+
+---
+
+### `determinant`
+
+Computes the symbolic determinant via cofactor expansion along the first row. Requires a square matrix. For a 1×1 matrix the single element is returned; for 2×2 the standard `ad - bc` formula is used; larger matrices recurse using the minor sub-matrix.
+
+```rust
+pub fn determinant(&self) -> Result<Expr, MathError>
+```
+
+**Returns** `Ok(Expr)` containing the symbolic determinant expression, or `Err(MathError::InvalidOperation)` for non-square or empty matrices.
+
+```rust
+use mathcore::matrix::SymbolicMatrix;
+
+let m = SymbolicMatrix::from_vec(vec![
+    vec![1.0, 2.0],
+    vec![3.0, 4.0],
+]).unwrap();
+let det = m.determinant().unwrap();
+println!("det = {}", det); // 1*4 - 2*3  =  -2
+```
+
+---
+
+### `trace`
+
+Returns the symbolic sum of the main diagonal entries. Requires a square matrix.
+
+```rust
+pub fn trace(&self) -> Result<Expr, MathError>
+```
+
+**Returns** `Ok(Expr)` with the sum `data[0][0] + data[1][1] + ...`, or `Err(MathError::InvalidOperation)` for non-square matrices.
+
+---
+
+## Eigenvalues, Characteristic Polynomial, and Decompositions
+
+These operations are provided by `LinearAlgebra` and operate on numerical `nalgebra` matrices (`DMatrix<f64>`) rather than the symbolic `SymbolicMatrix` type.
+
+---
+
+## `pub struct LinearAlgebra`
+
+A zero-sized unit struct providing numerical linear algebra routines backed by nalgebra.
+
+```rust
+pub struct LinearAlgebra;
+```
+
+---
+
+### `solve_system`
+
+Solves the linear system **Ax = b** using LU decomposition with partial pivoting (via nalgebra's `lu().solve()`).
+
+```rust
+pub fn solve_system(
+    a: &DMatrix<f64>,
+    b: &DVector<f64>,
+) -> Result<DVector<f64>, MathError>
+```
+
+<ParamField path="a" type="&DMatrix<f64>" required>
+  The coefficient matrix. Must be square and non-singular.
+</ParamField>
+
+<ParamField path="b" type="&DVector<f64>" required>
+  The right-hand side vector. Its length must equal the number of rows in `a`.
+</ParamField>
+
+**Returns** `Ok(DVector<f64>)` containing the solution vector `x`, or `Err(MathError::InvalidOperation("System has no unique solution"))` when the matrix is singular.
+
+```rust
+use mathcore::matrix::LinearAlgebra;
+use nalgebra::{DMatrix, DVector};
+
+// Solve: 2x + y = 5
+//         x + 3y = 10
+let a = DMatrix::from_row_slice(2, 2, &[2.0, 1.0, 1.0, 3.0]);
+let b = DVector::from_row_slice(&[5.0, 10.0]);
+let x = LinearAlgebra::solve_system(&a, &b).unwrap();
+println!("x = {:.4}, y = {:.4}", x[0], x[1]);
+```
+
+---
+
+### `eigenvalues`
+
+Computes all eigenvalues of a square matrix using Schur decomposition. Returns complex eigenvalues in a `Vec<Complex64>`.
+
+```rust
+pub fn eigenvalues(matrix: &DMatrix<f64>) -> Result<Vec<Complex64>, MathError>
+```
+
+<ParamField path="matrix" type="&DMatrix<f64>" required>
+  A square numeric matrix.
+</ParamField>
+
+**Returns** `Ok(Vec<Complex64>)` with one entry per eigenvalue, or `Err(MathError::InvalidOperation)` for non-square input.
+
+---
+
+### `qr_decomposition`
+
+Decomposes a matrix into an orthogonal matrix **Q** and an upper-triangular matrix **R** such that **A = QR**.
+
+```rust
+pub fn qr_decomposition(matrix: &DMatrix<f64>) -> (DMatrix<f64>, DMatrix<f64>)
+```
+
+**Returns** the tuple `(Q, R)`.
+
+---
+
+### `svd`
+
+Computes the full Singular Value Decomposition **A = U Σ Vᵀ**.
+
+```rust
+pub fn svd(matrix: &DMatrix<f64>) -> Result<(DMatrix<f64>, DVector<f64>, DMatrix<f64>), MathError>
+```
+
+**Returns** `Ok((U, singular_values, Vᵀ))` on success, or `Err(MathError::InvalidOperation("SVD computation failed"))` on failure.
+
+```rust
+use mathcore::matrix::LinearAlgebra;
+use nalgebra::DMatrix;
+
+let a = DMatrix::from_row_slice(3, 2, &[
+    1.0, 0.0,
+    0.0, 1.0,
+    1.0, 1.0,
+]);
+let (u, sigma, vt) = LinearAlgebra::svd(&a).unwrap();
+println!("Singular values: {}", sigma);
+```

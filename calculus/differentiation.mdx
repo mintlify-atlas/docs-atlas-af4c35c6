@@ -1,0 +1,198 @@
+---
+title: "Symbolic Differentiation with MathCore"
+sidebarTitle: "Differentiation"
+description: "Differentiate mathematical expressions symbolically using MathCore. Covers the high-level MathCore::differentiate API and the lower-level Calculus module."
+---
+
+Symbolic differentiation is one of MathCore's core capabilities. Rather than approximating derivatives numerically, MathCore traverses the expression tree and applies analytic differentiation rules — producing an exact symbolic result you can inspect, simplify, or evaluate further. Whether you're computing the slope of a polynomial, applying the chain rule to a composed trigonometric function, or differentiating a multivariate expression with respect to one of its variables, the same unified API handles it all.
+
+## `MathCore::differentiate`
+
+The top-level entry point parses a string expression and returns the symbolic derivative as an `Expr`.
+
+```rust
+pub fn differentiate(expression: &str, var: &str) -> Result<Expr, MathError>
+```
+
+### Parameters
+
+| Parameter    | Type   | Description                                                   |
+|--------------|--------|---------------------------------------------------------------|
+| `expression` | `&str` | A string representation of the expression to differentiate.  |
+| `var`        | `&str` | The variable with respect to which the derivative is taken.   |
+
+### Return value
+
+Returns `Ok(Expr)` containing the simplified symbolic derivative, or `Err(MathError)` if the expression cannot be parsed or differentiated.
+
+<Note>
+`MathCore::differentiate` is a static (associated) function — you do not need to construct a `MathCore` instance to call it.
+</Note>
+
+## Basic examples
+
+<CodeGroup>
+
+```rust Polynomial
+use mathcore::MathCore;
+
+// d/dx (x^2 + 2*x + 1) = 2*x + 2
+let deriv = MathCore::differentiate("x^2 + 2*x + 1", "x").unwrap();
+println!("{}", deriv); // 2*x + 2
+```
+
+```rust Trigonometric
+use mathcore::MathCore;
+
+// d/dx sin(x) = cos(x) * 1  (chain rule with inner derivative)
+let deriv = MathCore::differentiate("sin(x)", "x").unwrap();
+println!("{}", deriv); // cos(x)
+```
+
+```rust Exponential
+use mathcore::MathCore;
+
+// d/dx e^x = e^x
+let deriv = MathCore::differentiate("e^x", "x").unwrap();
+println!("{}", deriv); // exp(x)
+```
+
+</CodeGroup>
+
+## Differentiation rules supported
+
+MathCore applies standard calculus rules by structural pattern-matching on the `Expr` tree:
+
+| Rule            | Trigger                          | Result                                   |
+|-----------------|----------------------------------|------------------------------------------|
+| **Constant**    | Any `Number` or non-matching `Symbol` | `0`                                 |
+| **Identity**    | `Symbol` matching `var`          | `1`                                      |
+| **Sum / Difference** | `f ± g`                   | `f' ± g'`                                |
+| **Product rule** | `f * g`                         | `f' * g + f * g'`                        |
+| **Quotient rule** | `f / g`                        | `(f' * g - f * g') / g^2`               |
+| **Power rule**  | `f^n` (constant exponent)        | `n * f^(n-1) * f'`                       |
+| **Chain rule — `sin`** | `sin(u)`               | `cos(u) * u'`                            |
+| **Chain rule — `cos`** | `cos(u)`               | `-sin(u) * u'`                           |
+| **Chain rule — `tan`** | `tan(u)`               | `sec(u)^2 * u'`                          |
+| **Chain rule — `sec`** | `sec(u)`               | `sec(u) * tan(u) * u'`                   |
+| **Chain rule — `ln`**  | `ln(u)`                | `(1/u) * u'`                             |
+| **Chain rule — `exp`** | `exp(u)`               | `exp(u) * u'`                            |
+| **Chain rule — `sqrt`** | `sqrt(u)`             | `(1 / (2 * sqrt(u))) * u'`               |
+| **Negation**    | `-f`                             | `-f'`                                    |
+| **Abs**         | `\|f\|`                          | `(f / \|f\|) * f'`                       |
+
+Chain rule application is automatic — every function derivative is multiplied by the derivative of its inner argument.
+
+## Product and chain rule examples
+
+<CodeGroup>
+
+```rust Product rule
+use mathcore::MathCore;
+
+// d/dx (x * sin(x)) = sin(x) + x * cos(x)
+let deriv = MathCore::differentiate("x * sin(x)", "x").unwrap();
+println!("{}", deriv);
+```
+
+```rust Quotient rule
+use mathcore::MathCore;
+
+// d/dx (sin(x) / x) = (cos(x) * x - sin(x)) / x^2
+let deriv = MathCore::differentiate("sin(x) / x", "x").unwrap();
+println!("{}", deriv);
+```
+
+```rust Nested chain rule
+use mathcore::MathCore;
+
+// d/dx sqrt(x^2 + 1)
+let deriv = MathCore::differentiate("sqrt(x^2 + 1)", "x").unwrap();
+println!("{}", deriv);
+```
+
+</CodeGroup>
+
+## Using `Calculus::differentiate` directly
+
+If you have already parsed or constructed an `Expr` value, you can call the lower-level `Calculus::differentiate` directly and skip the parsing step:
+
+```rust
+use mathcore::MathCore;
+use mathcore::calculus::Calculus;
+
+// Parse once, differentiate multiple times or with different variables
+let expr = MathCore::parse("x^2 + y^2").unwrap();
+
+let d_dx = Calculus::differentiate(&expr, "x").unwrap();
+let d_dy = Calculus::differentiate(&expr, "y").unwrap();
+
+println!("∂/∂x = {}", d_dx); // 2*x
+println!("∂/∂y = {}", d_dy); // 2*y
+```
+
+```rust
+pub fn differentiate(expr: &Expr, var: &str) -> Result<Expr, MathError>
+```
+
+The result is automatically simplified with `simplify_basic` before being returned — e.g. `1 * x` becomes `x`, `0 + f` becomes `f`.
+
+## Partial derivatives (multivariate expressions)
+
+For expressions in more than one variable, differentiate with respect to each variable in turn using the same API:
+
+```rust
+use mathcore::MathCore;
+use mathcore::calculus::Calculus;
+
+let expr = MathCore::parse("x^3 + 3*x*y^2 + y^3").unwrap();
+
+let d_dx = Calculus::differentiate(&expr, "x").unwrap();
+let d_dy = Calculus::differentiate(&expr, "y").unwrap();
+
+println!("∂f/∂x = {}", d_dx); // 3*x^2 + 3*y^2
+println!("∂f/∂y = {}", d_dy); // 6*x*y + 3*y^2
+```
+
+<Tip>
+Chain partial derivatives to compute second-order mixed partials. Because `Calculus::differentiate` takes any `Expr`, you can pass the result of a first differentiation straight back in:
+
+```rust
+let d2_dxdy = Calculus::differentiate(&d_dx, "y").unwrap();
+println!("∂²f/∂x∂y = {}", d2_dxdy);
+```
+</Tip>
+
+## Higher-order derivatives
+
+Passing the result of one call back into `differentiate` gives higher-order derivatives:
+
+```rust
+use mathcore::MathCore;
+use mathcore::calculus::Calculus;
+
+let expr = MathCore::parse("x^4").unwrap();
+
+let d1 = Calculus::differentiate(&expr, "x").unwrap();  // 4*x^3
+let d2 = Calculus::differentiate(&d1, "x").unwrap();    // 12*x^2
+let d3 = Calculus::differentiate(&d2, "x").unwrap();    // 24*x
+let d4 = Calculus::differentiate(&d3, "x").unwrap();    // 24
+
+println!("f''''(x) = {}", d4);
+```
+
+## Unsupported operations
+
+When MathCore encounters a function it does not have a built-in derivative rule for (anything outside the table above), it returns a **symbolic `Derivative` node** rather than erroring out:
+
+```rust
+use mathcore::MathCore;
+
+// "arctan" has no built-in rule — result is a Derivative node
+let deriv = MathCore::differentiate("arctan(x)", "x").unwrap();
+println!("{}", deriv); // d/dx[arctan(x)]
+```
+
+<Warning>
+A `Derivative` node in the result means the derivative is unevaluated — MathCore could not reduce it further. You can still display or manipulate the expression, but numeric evaluation of such a node will return an error unless you evaluate it with a custom engine extension.
+</Warning>
